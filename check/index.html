@@ -14,7 +14,7 @@ button{font:inherit;font-weight:700;color:inherit;min-height:48px;border:0;borde
 button.main{background:#d9261f;color:#fff}button:disabled{opacity:.45}:focus-visible{outline:3px solid;outline-offset:3px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.pair{grid-template-columns:1fr}}
 .pair button{display:grid;gap:4px;text-align:left;padding:12px;align-content:start}.pair img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;background:#8885}
-.pair button.on{outline:4px solid #1d3fd6}small{font-weight:400}.row{display:flex;flex-wrap:wrap;gap:10px}
+.one{display:grid;gap:8px;align-content:start}.one>button:last-child{text-align:center}.pair button.on{outline:4px solid #1d3fd6}small{font-weight:400}.row{display:flex;flex-wrap:wrap;gap:10px}
 pre{margin:0;padding:14px;background:var(--card);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}[hidden]{display:none!important}
 </style>
 <script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
@@ -25,7 +25,7 @@ pre{margin:0;padding:14px;background:var(--card);border-radius:6px;white-space:p
 <p id="say" role="status">Загружаю…</p>
 <div class="row"><button id="in" class="main" disabled>Войти в Apple Music</button><button id="out" hidden>Выйти</button></div>
 <section id="play" hidden style="display:grid;gap:12px">
-<p>Нажми на одну песню, потом на другую. Каждая должна заиграть примерно с трети.</p>
+<p>Нажми на обложку: сразу должен заиграть отрывок. Кнопка «Целиком» под ней включает всю песню.</p>
 <div class="pair" id="pair"></div>
 <div class="row"><button id="next">Другая пара</button><button id="stop">Пауза</button></div>
 </section>
@@ -82,7 +82,7 @@ async function read(){
   $('play').hidden=false;pair();say('Медиатека прочитана. Теперь проверь звук.');
 }
 // Каталог Apple Music у каждой страны свой: берём страну аккаунта, а не ту, что подставил MusicKit
-let was='',home='';
+let was='',home='';const clips=new Map();
 async function country(){
   was=M.storefrontId;try{home=(await M.api.music('/v1/me/storefront')).data.data[0].id}catch(e){return log('Страна: '+err(e))}
   try{M.storefrontId=home}catch{}log(`Страна аккаунта: ${home}, сайт искал в: ${was}, теперь в: ${M.storefrontId}`);
@@ -90,17 +90,27 @@ async function country(){
 async function catalog(){
   const ids=[...new Set(songs.map(s=>s.attributes.playParams.catalogId).filter(Boolean))],res=[];
   for(const c of new Set([home,was].filter(Boolean))){let n=0;
-    for(let i=0;i<ids.length;i+=200)n+=((await M.api.music(`/v1/catalog/${c}/songs`,{ids:ids.slice(i,i+200).join(','),'fields[songs]':'name'})).data.data||[]).length;
+    for(let i=0;i<ids.length;i+=200)n+=((await M.api.music(`/v1/catalog/${c}/songs`,{ids:ids.slice(i,i+200).join(','),'fields[songs]':'name,previews'})).data.data||[]).map(x=>{const u=x.attributes?.previews?.[0]?.url;if(u)clips.set(x.id,u)}).length;
     res.push(`${c} ${n}`)}
-  log(`Номер в каталоге есть у ${ids.length}. Нашлось: ${res.join(', ')}`);
+  log(`Номер в каталоге есть у ${ids.length}. Нашлось: ${res.join(', ')}. С отрывком: ${clips.size}`);
 }
 const art=a=>(a.artwork?.url||'').replace('{w}',500).replace('{h}',500).replace('{f}','jpg');
 function pair(){
-  const i=Math.floor(Math.random()*songs.length),j=(i+1+Math.floor(Math.random()*(songs.length-1)))%songs.length;$('pair').replaceChildren();
+  const i=Math.floor(Math.random()*songs.length),j=(i+1+Math.floor(Math.random()*(songs.length-1)))%songs.length;$('pair').replaceChildren();clip.pause();ready.clear();
   for(const s of[songs[i],songs[j]]){
     const a=s.attributes,b=document.createElement('button'),m=new Image(),t=document.createElement('span'),n=document.createElement('small');
-    m.alt='';if(art(a))m.src=art(a);t.textContent=a.name;n.textContent=a.artistName;b.append(m,t,n);b.onclick=()=>play(s,b);$('pair').append(b);
+    m.alt='';if(art(a))m.src=art(a);t.textContent=a.name;n.textContent=a.artistName;b.append(m,t,n);const w=document.createElement('div'),f=document.createElement('button'),u=clips.get(a.playParams.catalogId);
+    w.className='one';f.textContent='Целиком';f.onclick=()=>{clip.pause();play(s,b)};b.onclick=()=>u?snip(u,b):(clip.pause(),play(s,b));w.append(b,f);$('pair').append(w);
+    if(u){const x=new Audio();x.preload='auto';x.src=u;ready.set(u,x)}else log('У одной из песен пары отрывка нет, обложка включит её целиком');
   }
+}
+// Отрывки пары грузятся заранее, поэтому стартуют сразу
+const ready=new Map();let clip=new Audio();
+async function snip(u,b){
+  const me=++turn,t=performance.now();if(M.isPlaying)M.pause();clip.pause();clip=ready.get(u);clip.currentTime=0;
+  document.querySelectorAll('#pair button').forEach(x=>x.classList.toggle('on',x==b));
+  try{await clip.play();if(me==turn){log(`Отрывок: ${((performance.now()-t)/1000).toFixed(2)} с, длина ${Math.round(clip.duration)} с`);say('Играет отрывок.')}}
+  catch(e){if(me==turn){log('Ошибка отрывка: '+err(e));say('Отрывок не заиграл.')}}
 }
 async function play(s,b){
   const me=++turn,t=performance.now(),a=s.attributes,from=Math.floor((a.durationInMillis||0)/1000*.3);
@@ -121,7 +131,7 @@ async function play(s,b){
 const fail=e=>{log('Ошибка: '+err(e));say('Не получилось. Скопируй отчёт ниже и пришли мне.')};
 $('in').onclick=async()=>{say('Жду окно Apple…');t0=performance.now();log('Нажал «Войти»');try{const r=await M.authorize();if(!r&&!M.isAuthorized)throw new Error('вход не завершён');await read()}catch(e){if(!M.isAuthorized)log(`  статус ${M.authorizationStatus}: ${WHY[M.authorizationStatus]||'?'}`);fail(e)}};
 $('out').onclick=async()=>{try{await M.unauthorize()}finally{location.reload()}};
-$('next').onclick=()=>{turn++;M.pause();pair()};$('stop').onclick=()=>{turn++;M.pause();say('Пауза.')};
+$('next').onclick=()=>{turn++;M.pause();pair()};$('stop').onclick=()=>{turn++;clip.pause();M.pause();say('Пауза.')};
 $('copy').onclick=()=>navigator.clipboard.writeText(lines.join('\n')).then(()=>say('Отчёт скопирован.'),()=>say('Выдели отчёт вручную.'));
 boot().catch(fail);
 </script>
