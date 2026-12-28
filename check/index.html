@@ -68,7 +68,7 @@ async function all(path){
   return out.concat(...parts.filter(Boolean));
 }
 async function read(){
-  $('in').hidden=true;$('out').hidden=false;log('Вход: да');say('Читаю медиатеку…');
+  $('in').hidden=true;$('out').hidden=false;log('Вход: да');say('Читаю медиатеку…');await country();
   let t=performance.now();const lib=await all('/v1/me/library/songs');log(`Песен в медиатеке: ${lib.length}, ${sec(t)}`);
   t=performance.now();const pls=await all('/v1/me/library/playlists');const seen=new Set(lib.map(s=>s.id));let extra=[],bad=0;
   const q=[...pls];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const p=q.shift();try{for(const s of await all(`/v1/me/library/playlists/${p.id}/tracks`))if(!seen.has(s.id)){seen.add(s.id);extra.push(s)}}catch{bad++}}}));
@@ -77,8 +77,22 @@ async function read(){
   const no=f=>songs.filter(s=>!f(s.attributes)).length;
   log(`Без обложки: ${no(a=>a.artwork?.url)}, без жанра: ${no(a=>a.genreNames?.length)}, нельзя включить: ${no(a=>a.playParams)}`);
   songs=songs.filter(s=>s.attributes.playParams);
+  await catalog().catch(e=>log('Каталог: '+err(e)));
   if(songs.length<2)return say('Песен, которые можно включить, меньше двух.');
   $('play').hidden=false;pair();say('Медиатека прочитана. Теперь проверь звук.');
+}
+// Каталог Apple Music у каждой страны свой: берём страну аккаунта, а не ту, что подставил MusicKit
+let was='',home='';
+async function country(){
+  was=M.storefrontId;try{home=(await M.api.music('/v1/me/storefront')).data.data[0].id}catch(e){return log('Страна: '+err(e))}
+  try{M.storefrontId=home}catch{}log(`Страна аккаунта: ${home}, сайт искал в: ${was}, теперь в: ${M.storefrontId}`);
+}
+async function catalog(){
+  const ids=[...new Set(songs.map(s=>s.attributes.playParams.catalogId).filter(Boolean))],res=[];
+  for(const c of new Set([home,was].filter(Boolean))){let n=0;
+    for(let i=0;i<ids.length;i+=200)n+=((await M.api.music(`/v1/catalog/${c}/songs`,{ids:ids.slice(i,i+200).join(','),'fields[songs]':'name'})).data.data||[]).length;
+    res.push(`${c} ${n}`)}
+  log(`Номер в каталоге есть у ${ids.length}. Нашлось: ${res.join(', ')}`);
 }
 const art=a=>(a.artwork?.url||'').replace('{w}',500).replace('{h}',500).replace('{f}','jpg');
 function pair(){
@@ -92,14 +106,16 @@ async function play(s,b){
   const me=++turn,t=performance.now(),a=s.attributes,from=Math.floor((a.durationInMillis||0)/1000*.3);
   document.querySelectorAll('#pair button').forEach(x=>x.classList.toggle('on',x==b));say('Включаю…');
   try{
-    await M.setQueue({song:a.playParams.catalogId||a.playParams.id,startTime:from,startPlaying:true});
+    let ok='',last;
+    for(const [n,id] of [['каталог',a.playParams.catalogId],['медиатека',a.playParams.id]])if(id&&!ok)try{await M.setQueue({song:id,startTime:from,startPlaying:true});ok=n}catch(e){last=e;if(me!=turn)return;log(`  ${n}: ${err(e).replace(/: [\w.]+$/,'')}`)}
+    if(!ok)throw last;
     const t0=performance.now();let at=null;
     while(performance.now()-t0<12000){ // звук пошёл, когда время песни сдвинулось
       if(me!=turn)return;const c=M.currentPlaybackTime;if(M.isPlaying){if(at!=null&&c>at)break;at=c}
       await new Promise(r=>setTimeout(r,100));
     }
     if(!M.isPlaying)throw new Error('звук не пошёл за 12 секунд');
-    const d=M.currentPlaybackDuration;log(`Песня: ${sec(t)}, с ${Math.round(M.currentPlaybackTime)}-й секунды (просили ${from}), ${d&&d<35?'только отрывок':'целиком'}`);say('Играет.');
+    const d=M.currentPlaybackDuration;log(`Песня (${ok}): ${sec(t)}, с ${Math.round(M.currentPlaybackTime)}-й секунды (просили ${from}), ${d&&d<35?'только отрывок':'целиком'}`);say('Играет.');
   }catch(e){if(me!=turn)return;log('Ошибка звука: '+err(e));say('Не заиграла. Причина в отчёте ниже.')}
 }
 const fail=e=>{log('Ошибка: '+err(e));say('Не получилось. Скопируй отчёт ниже и пришли мне.')};
