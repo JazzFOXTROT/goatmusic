@@ -39,6 +39,13 @@ const log=t=>{lines.push(t);$('log').textContent=lines.join('\n')};
 const err=e=>[e?.errorCode||e?.name,e?.description||e?.message||String(e)].filter(Boolean).join(': ');
 const sec=t=>((performance.now()-t)/1000).toFixed(1)+' с';
 let M,songs=[],turn=0;
+// Что происходит с окном входа. Сам пропуск пользователя в отчёт не попадает, только его длина.
+let t0=0,win=null;const at=()=>'  +'+((performance.now()-t0)/1000).toFixed(1)+' с ';
+const open0=window.open;window.open=function(...a){win=open0.apply(window,a);log(at()+(win?'окно Apple открылось':'браузер не дал открыть окно'));
+  if(win){const w=win,k=setInterval(()=>{let c;try{c=w.closed}catch{c=true}if(c){clearInterval(k);log(at()+'окно закрылось')}},100)}return win};
+addEventListener('message',e=>{if(!/^https:\/\/([\w-]+\.)*apple\.com$/.test(e.origin))return;let d=e.data;try{if(typeof d=='string')d=JSON.parse(d)}catch{}
+  const p=d?.params,first=Array.isArray(p)?p[0]:p?.userToken;log(at()+'ответ Apple: '+(d?.method||(d?.error?'ошибка '+(d.error.code??''):'без названия'))+(d?.method=='authorize'?', длина пропуска '+(typeof first=='string'?first.length:'нет'):''))});
+const WHY={0:'окно закрылось без пропуска или Apple прислала пустой',1:'доступ не разрешён',2:'доступ ограничен','-1':'Apple Music недоступна для этого аккаунта'};
 log('Браузер: '+navigator.userAgent);
 
 const kit=()=>new Promise((ok,no)=>{if(window.MusicKit)return ok();document.addEventListener('musickitloaded',()=>ok(),{once:true});setTimeout(()=>no(new Error('MusicKit не загрузился за 20 секунд')),20000)});
@@ -96,7 +103,7 @@ async function play(s,b){
   }catch(e){if(me!=turn)return;log('Ошибка звука: '+err(e));say('Не заиграла. Причина в отчёте ниже.')}
 }
 const fail=e=>{log('Ошибка: '+err(e));say('Не получилось. Скопируй отчёт ниже и пришли мне.')};
-$('in').onclick=async()=>{say('Жду окно Apple…');try{const r=await M.authorize();if(!r&&!M.isAuthorized)throw new Error('вход не завершён');await read()}catch(e){fail(e)}};
+$('in').onclick=async()=>{say('Жду окно Apple…');t0=performance.now();log('Нажал «Войти»');try{const r=await M.authorize();if(!r&&!M.isAuthorized)throw new Error('вход не завершён');await read()}catch(e){if(!M.isAuthorized)log(`  статус ${M.authorizationStatus}: ${WHY[M.authorizationStatus]||'?'}`);fail(e)}};
 $('out').onclick=async()=>{try{await M.unauthorize()}finally{location.reload()}};
 $('next').onclick=()=>{turn++;M.pause();pair()};$('stop').onclick=()=>{turn++;M.pause();say('Пауза.')};
 $('copy').onclick=()=>navigator.clipboard.writeText(lines.join('\n')).then(()=>say('Отчёт скопирован.'),()=>say('Выдели отчёт вручную.'));
