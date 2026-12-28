@@ -321,7 +321,6 @@ const macSum=()=>{const n=collect(ticked()).length;$('b-collect').disabled=n<4;$
 
 /* ---------- Apple Music на сайте: вход, медиатека и звук через MusicKit ---------- */
 const WEB=!LOCAL&&/^http/.test(location.protocol)&&self==self.top,TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
-const BASE=document.documentElement.lang=='en'?'../':'';
 let M=null,amWait=null,amNote='',prog='';
 // Адреса обложек и отрывков храним коротко: в браузере мало места
 const IMG='https://is1-ssl.mzstatic.com/image/thumb/',SND='https://audio-ssl.itunes.apple.com/itunes-assets/';
@@ -332,7 +331,7 @@ if(WEB){
     if(TOUCH&&String(u).startsWith('https://authorize.music.apple.com/')){try{sessionStorage.setItem('goat-login',1)}catch{}location.assign(u);return window}
     return open0.call(window,u,...a)};
   amWait=(async()=>{
-    const {token}=await fetch(BASE+'musickit.json',{cache:'no-cache'}).then(x=>x.ok?x.json():{});if(!token)throw Error('no token');
+    const {token}=await fetch('musickit.json',{cache:'no-cache'}).then(x=>x.ok?x.json():{});if(!token)throw Error('no token');
     if(!window.MusicKit)await new Promise((ok,no)=>{document.addEventListener('musickitloaded',ok,{once:true});const e=document.createElement('script');e.src='https://js-cdn.music.apple.com/musickit/v3/musickit.js';e.onerror=()=>no(Error('blocked'));document.head.append(e);setTimeout(()=>no(Error('timeout')),25000)});
     M=await MusicKit.configure({developerToken:token,app:{name:'GOAT',build:'1'}})||MusicKit.getInstance();
   })();
