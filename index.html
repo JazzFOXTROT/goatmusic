@@ -6,51 +6,63 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="apple-touch-icon" sizes="120x120" href="icon.png"><link rel="icon" href="icon.png">
 <title>GOAT: турнир песен</title>
-<meta name="claude:search" content="Прототип музыкального приложения: турнир песен из своей медиатеки один на один, итог – личный топ-100. Есть статистика по жанрам и артистам, отбор по обложкам, сетка на вылет, импорт списка песен. Красно-синий дизайн в духе боксёрской афиши. Song bracket, this or that, music library ranking.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@800;900&family=Sofia+Sans:wght@400;600;800&display=swap">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="Турнир песен из твоей медиатеки Apple Music: один на один, пока не останется лучшая.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600&family=Sofia+Sans+Extra+Condensed:wght@800;900&family=Sofia+Sans:wght@400;600;800&display=swap">
+<script>
+// Язык: выбранный раньше, а если его нет – язык браузера. Русская страница лежит в корне, английская в /en/
+try{const l=localStorage.getItem('goat-lang')||(/^(ru|uk|be|kk)/i.test(navigator.language)?'ru':'en');if(l=='en'&&document.documentElement.lang=='ru')location.replace(new URL('en/',location.href).href.split(/[?#]/)[0]+location.search+location.hash)}catch{}
+</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f9c9d3,#2b0f20);--ink:light-dark(#210d1c,#ffe6ec);--card:light-dark(#fff,#431b33);--soft:light-dark(#eda9b8,#5c2a47);--red:#d9261f;--blue:#1d3fd6;--d:'Sofia Sans Extra Condensed','Arial Narrow',Impact,sans-serif}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--acc:#fff;--dim:color-mix(in srgb,var(--ink) 64%,var(--bg));--line:color-mix(in srgb,var(--ink) 17%,var(--bg));--card:#121212;--soft:#262626;--d:'Sofia Sans Extra Condensed','Arial Narrow',Impact,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Sofia Sans',system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:var(--d);font-weight:900;line-height:1;margin:0;text-wrap:balance}
-h1{font-size:clamp(38px,7vw,52px)}h2{font-size:32px}p{margin:0;max-width:62ch}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Sofia Sans',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2{font-family:var(--d);font-weight:900;line-height:.95;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,8vw,84px)}h2{font-size:34px}p{margin:0;max-width:62ch}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;min-height:44px;border:0;border-radius:6px;padding:10px 18px;font-weight:800;background:var(--card)}
-button.main{background:var(--red);color:#fff}button.ghost{background:transparent;box-shadow:inset 0 0 0 2px currentColor}
-button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.wrap{max-width:1080px;margin:auto;padding:28px max(16px,4vw) 56px;display:grid;gap:28px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.note{font-size:15px}svg{display:block}
+button{cursor:pointer;min-height:44px;border:0;border-radius:8px;padding:8px 0;font-weight:600;background:none;text-align:left}
+button.main{background:var(--ink);color:var(--bg);font-weight:800;padding:12px 24px;min-height:50px;text-align:center}
+button.ghost{color:var(--dim)}
+@media(hover:hover){button:not(.main):not(:disabled):hover{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}button.main:hover{opacity:.86}}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.wrap{max-width:1080px;margin:auto;padding:0 max(16px,4vw) 72px;display:grid;gap:40px}
+.row{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}
+.note{font-size:15px;color:var(--dim)}svg{display:block}
+.nav{display:flex;justify-content:space-between;align-items:center;min-height:64px}.nav strong{font:900 26px/1 var(--d)}.nav a{color:var(--dim);text-decoration:none;font-weight:600;padding:10px 0}.nav a:hover{color:var(--ink)}
+.seam{height:3px;background:#ffffff26;overflow:hidden}.seam i{display:block;height:100%;background:#fff;transform-origin:0 0;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.tl.am{grid-template-columns:44px minmax(0,1fr) auto}.tl .whole{font-size:15px;line-height:1.1;color:#ffffffb3;padding:8px 0 8px 4px}.tl .whole[aria-pressed=true]{color:#fff;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.tl.am{grid-template-columns:44px minmax(0,1fr) auto}.tl .whole{min-height:44px;padding:6px 12px;font-size:15px;line-height:1.1}.play .whole[aria-pressed=true]{background:#fff;color:#210d1c}
 </style>
 </head>
 <body>
 <main id="app">
 <style>
-.hero{background:linear-gradient(100deg,var(--red) 50%,var(--blue) 50.1%);color:#fff;padding:32px max(16px,4vw) 40px;min-height:88vh;display:grid;gap:20px;justify-items:center;align-content:center;text-align:center}
-.hero h1{max-width:14ch;font-size:clamp(42px,8vw,52px)}
-.hero svg{width:min(100%,680px);height:auto;max-height:46vh}
-.hero button{background:#fff;color:#210d1c}.hero button.ghost{background:transparent;color:#fff}
-.hero .row{justify-content:center}.hero :focus-visible{outline-color:#fff}
+.hero{min-height:100svh;display:grid;grid-template-rows:auto auto 1fr auto;padding:0 max(16px,4vw) max(28px,env(safe-area-inset-bottom))}
+.hero h1{font:600 clamp(19px,2vw,24px)/1.35 'Sofia Sans',system-ui,sans-serif;max-width:24ch;margin-top:clamp(4px,2vh,28px)}
+.face{align-self:center;display:grid;gap:clamp(8px,1.6vh,18px);padding:20px 0}
+.face button{display:block;width:100%;padding:0;border-radius:4px}.face button:hover{text-decoration:none!important}
+.face b{display:inline-block;position:relative;font:900 clamp(60px,min(17vw,21vh),230px)/.9 var(--d);white-space:nowrap;letter-spacing:-.005em}
+.face b::after{content:'';position:absolute;left:0;right:0;top:54%;height:max(3px,.045em);background:#fff;transform:scaleX(0);transform-origin:0 0;transition:transform .32s cubic-bezier(.6,0,.2,1)}
+.face small{display:block;color:var(--dim);font-size:16px;margin-top:2px}
+.face .out b::after{transform:none}.face .out{color:#8a8a8a;transition:color .3s}.face .new{animation:rise .45s cubic-bezier(.2,.8,.2,1)}@keyframes rise{from{opacity:0;transform:translateY(.4em)}}
+.vs{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;font-weight:600}.vs::after{content:'';height:1px;background:#ffffff4d}
+.go1{display:grid;gap:14px;justify-items:start}
+@media(max-width:640px){.go1 .main{width:100%}.go1 .row{width:100%;justify-content:space-between}}
 </style>
 <section class="hero">
+<header class="nav"><strong>GOAT</strong><a href="en/" data-lang="en" lang="en">English</a></header>
 <h1>Какая твоя песня лучшая за всё время?</h1>
-<svg viewBox="0 0 680 320" role="img" aria-label="Две пластинки в конвертах сталкиваются друг с другом">
-<g transform="rotate(-9 200 170)"><circle cx="268" cy="165" r="112" fill="#210d1c"/><circle cx="268" cy="165" r="84" fill="none" stroke="#4a2c42" stroke-width="3"/><circle cx="268" cy="165" r="64" fill="none" stroke="#4a2c42" stroke-width="3"/><circle cx="268" cy="165" r="36" fill="#ffc61a"/><circle cx="268" cy="165" r="6" fill="#210d1c"/><path d="M40 52h232v232H40z" fill="#8e100c"/><path d="M32 44h232v232H32z" fill="#ffd9df"/><circle cx="148" cy="172" r="74" fill="#d9261f"/><path d="M32 200q58-52 116 0t116 0v76H32z" fill="#210d1c"/><path d="M32 230q58-46 116 0t116 0v46H32z" fill="#ffc61a"/></g>
-<g transform="rotate(8 480 170)"><circle cx="412" cy="165" r="112" fill="#210d1c"/><circle cx="412" cy="165" r="84" fill="none" stroke="#4a2c42" stroke-width="3"/><circle cx="412" cy="165" r="64" fill="none" stroke="#4a2c42" stroke-width="3"/><circle cx="412" cy="165" r="36" fill="#ffd9df"/><circle cx="412" cy="165" r="6" fill="#210d1c"/><path d="M424 52h232v232H424z" fill="#0c1f7d"/><path d="M416 44h232v232H416z" fill="#ffc61a"/><path d="M416 276L648 44v232z" fill="#1d3fd6"/><circle cx="490" cy="118" r="42" fill="#210d1c"/><circle cx="582" cy="212" r="42" fill="#ffd9df"/></g>
-<g stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M340 12v38M296 24l14 30M384 24l-14 30M340 308v-34M298 300l12-26M382 300l-12-26"/></g>
-</svg>
-<p>Песни из медиатеки встречаются одна на одну. Ты выбираешь, кто проходит дальше, и в конце получаешь свой топ.</p>
-<div class="row"><button id="b-demo" data-act="demo">Играть с демо-медиатекой</button><button id="b-toimp" class="ghost" data-act="toimport">Загрузить свои песни</button></div>
+<div class="face" id="face"></div>
+<div class="go1">
 <p id="am-msg" role="status" hidden></p>
-<p class="note">Это прототип: 1000 песен в демо выдуманы.</p>
+<div class="row"><button id="b-am" class="main" data-act="amlogin">Открыть мой Apple Music</button><button id="b-demo" data-act="demo">Попробовать на демо</button><button id="b-toimp" data-act="toimport">Spotify или список</button></div>
+<p class="note">Нужна подписка Apple Music. Сайт только читает твои песни и ничего в медиатеке не меняет.</p>
+</div>
 </section>
 <section class="wrap imp" id="import">
-<h2>Свои песни без входа в аккаунт</h2>
+<h2>Свои песни без Apple Music</h2>
 <div class="how">
 <details open><summary>У меня Spotify</summary><ol>
 <li>Открой <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">страницу конфиденциальности Spotify</a> и войди.</li>
@@ -59,11 +71,11 @@ button:disabled{opacity:.45;cursor:default}
 <li>Выбери архив здесь, кнопкой «файлы» ниже. Распаковывать не нужно.</li>
 <li>На Windows установи программу Spotify: песни из турнира будут открываться в ней. Удобно поставить окна рядом.</li></ol>
 <p>Подходит для iPhone, Android, Windows и Mac.</p></details>
-<details><summary>У меня Apple Music</summary><ol>
+<details><summary>Apple Music без подписки</summary><ol>
 <li>На Mac открой в «Музыке» список песен или плейлист.</li>
 <li>Выдели всё (Cmd+A), скопируй (Cmd+C) и вставь в поле ниже.</li>
 <li>Остальные плейлисты добавь так же на экране статистики.</li></ol>
-<p>Так можно без подписки. С подпиской проще кнопка «Открыть мой Apple Music» наверху: она работает на компьютере, iPhone и iPad.</p></details>
+<p>С подпиской проще кнопка «Открыть мой Apple Music» наверху.</p></details>
 <details><summary>Просто впишу песни</summary><p>Одна песня на строку: «Исполнитель – Название». Хватит четырёх.</p></details>
 </div>
 <label for="txt"><b>Список песен</b></label>
@@ -77,55 +89,19 @@ button:disabled{opacity:.45;cursor:default}
 <dialog id="dlg" aria-label="Путь песни"></dialog>
 <dialog id="shr" aria-label="Поделиться"></dialog>
 <style>
-.imp textarea{width:100%;min-height:130px;border:2px solid var(--ink);border-radius:6px;background:var(--card);padding:12px;font-size:16px}
-.how{display:grid;gap:10px}.how details{background:var(--card);border-radius:6px;padding:4px 20px}.how summary{cursor:pointer;font-weight:800;padding:14px 0}.how ol{margin:0 0 12px;padding-left:22px}.how p{margin-bottom:14px}.how a{color:inherit;font-weight:800}
+.imp textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:8px;background:none;padding:14px;font-size:16px}
 .imp ul{margin:0;padding-left:20px;max-width:66ch}.imp li{margin-bottom:6px}
-.more{background:var(--card);border-radius:6px;padding:4px 20px}.more summary{cursor:pointer;font-weight:800;padding:14px 0;min-height:44px}.more>div{display:grid;gap:14px;padding-bottom:20px}
 .pic{display:block;position:relative}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:4px}
 .pick12 .pic{margin-bottom:6px}.pick12 .pic svg{margin:0}.song .pic{transition:transform .15s}.song:hover .pic{transform:translateY(-4px)}.song:hover .pic svg{transform:none}
-.pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px 24px}.pls label{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:44px;font-weight:600;cursor:pointer;overflow-wrap:anywhere}.pls input{width:22px;height:22px;accent-color:var(--red)}
-.side a.ear{display:grid;place-items:center;min-height:44px;border-radius:6px;padding:10px 18px;font-weight:800;text-decoration:none;text-align:center;line-height:1.2}
 .top{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
-.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--red);color:#fff;border-radius:6px}
-.figs div{padding:18px clamp(10px,3vw,28px)}.figs div:nth-child(2){background:var(--blue)}.figs div:nth-child(3){background:#210d1c;border-radius:0 6px 6px 0}
-.figs b{display:block;font:900 clamp(44px,10vw,92px)/.9 var(--d)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px}
-.bars{display:grid;gap:4px;margin-top:14px}
-.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:10px;align-items:center;background:none;padding:4px 0;text-align:left;font-weight:600;min-height:44px;width:100%}
-.bar i{height:18px;background:var(--red);border-radius:2px}.arts .bar i{background:var(--blue)}.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.bar:hover span:first-child{text-decoration:underline}
-select{width:100%;max-width:420px;min-height:48px;padding:8px 12px;border:2px solid var(--ink);border-radius:6px;background:var(--card);font-size:16px}
-.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px}
-.mode{background:var(--card);border-radius:6px;padding:20px;display:grid;gap:10px;grid-template-rows:auto auto 1fr auto}
-.mode.on{background:var(--blue);color:#fff}.mode.on button{background:#fff;color:#210d1c}.mode strong{font:900 24px/1 var(--d)}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}@media(min-width:620px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(min-width:900px){.grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .pick12{padding:0;background:none;text-align:left;font-weight:600;font-size:15px;line-height:1.25;position:relative;align-self:start;overflow-wrap:anywhere}
 .pick12 svg{width:100%;height:auto;border-radius:4px;margin-bottom:6px}.pick12 small{display:block;font-size:14px;font-weight:400}
-.pick12[aria-pressed=true] svg{box-shadow:0 0 0 3px var(--bg),0 0 0 8px var(--ink)}
-.pick12[aria-pressed=true]::after{content:'в топ';position:absolute;top:8px;left:8px;background:var(--ink);color:var(--bg);padding:2px 9px;border-radius:3px;font-weight:800;font-size:14px}
-.track{height:8px;background:var(--soft);border-radius:4px;overflow:hidden}.track i{display:block;height:100%;background:var(--red)}
-
-.cnt{display:flex;flex-wrap:wrap;gap:0 18px;font-variant-numeric:tabular-nums}.cnt span{opacity:.8}
-.steps{display:flex;gap:4px}.steps i{flex:1;height:8px;border-radius:4px;background:#ffffff40;overflow:hidden}.steps .now{flex:2.4;box-shadow:0 0 0 2px #ffffff59}.steps b{display:block;height:100%;background:#fff}
-.gate{min-height:100%;display:grid;place-items:center;position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#210d1c;text-align:center;padding:28px max(16px,4vw)}
-.gate::before,.gate::after{content:'';position:absolute;inset:0;z-index:-1;background:var(--red);clip-path:polygon(0 0,58% 0,42% 100%,0 100%);animation:gl .5s cubic-bezier(.2,.8,.2,1) both}
-.gate::after{background:var(--blue);clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%);animation-name:gr}
-@keyframes gl{from{transform:translateX(-60%)}}@keyframes gr{from{transform:translateX(60%)}}@keyframes gu{from{opacity:0;transform:translateY(24px)}}
-.gin{display:grid;gap:18px;justify-items:center;width:min(100%,720px)}.gin>*{animation:gu .4s .22s cubic-bezier(.2,.8,.2,1) both}
-.was{display:flex;gap:8px;align-items:center;font-weight:600}.was svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.gate h1{font-size:clamp(64px,15vw,150px);line-height:.88}.gate h1 small{display:block;font:800 20px/1.2 'Sofia Sans',system-ui,sans-serif;margin-bottom:10px}
-.gf{font-size:22px;font-weight:800}.gs{font-weight:600}.gp{display:grid;gap:8px;width:min(100%,460px)}
-.ups{display:flex;gap:8px;justify-content:center;width:100%}.ups>*{flex:0 1 72px;width:72px;height:auto;aspect-ratio:1;border-radius:4px;overflow:hidden}.ups svg{width:100%;height:100%}
-.gate .row{justify-content:center}.gate button{background:#fff;color:#210d1c}.gate button.ghost{background:transparent;color:#fff}.gate :focus-visible{outline-color:#fff}
-.play{min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
-.bar2{padding:14px max(16px,3vw);display:grid;gap:10px}.bar2 h1{font-size:34px}
+.play{min-height:100%;display:grid;grid-template-rows:auto auto 1fr auto;position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#000}.play .song{background:none}
 .duel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));color:#fff;position:relative}
-.play{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#210d1c}
-.play button{color:#fff;background:#ffffff2e}.play button.ghost{background:transparent}.play .song{background:none}.play .track{background:#ffffff40}.play .track i{background:#fff}
 .play :focus-visible{outline-color:#fff}
 .bg{position:absolute;inset:-400px 0;z-index:-1}.bg>div{position:absolute;inset:0 0 0 50%;overflow:hidden}.bg>div:first-child{inset:0 50% 0 0}
-.play>.bar2{background:#160812a6}.duel::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;background:#fff}
-#old{background:#ffc61a;color:#210d1c;padding:12px max(16px,4vw);font-weight:600;max-width:none}
 .bg .blur{position:absolute;inset:-90px;filter:blur(48px) saturate(1.35)}.bg svg,.bg .pic{width:100%;height:100%}.bg img{border-radius:0}
 .bg>div::after{content:'';position:absolute;inset:0;background:#160812;opacity:.66;transition:opacity .35s}.bg>div.on::after{opacity:.56}
 .side{display:grid;align-content:center;justify-items:center;gap:14px;padding:22px clamp(10px,3vw,40px)}
@@ -139,26 +115,11 @@ select{width:100%;max-width:420px;min-height:48px;padding:8px 12px;border:2px so
 .tl input::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:#fff}
 .tl input:disabled{opacity:.5;cursor:default}.load .ear{animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.45}}
 .song{background:none;padding:0;color:#fff;width:min(100%,40vh);text-align:left;transition:transform .18s,opacity .18s}
-.song svg{width:100%;height:auto;border-radius:4px;box-shadow:8px 8px 0 #0003}.song:hover svg{transform:translateY(-4px)}.song svg{transition:transform .15s}
-.song b{display:block;font:900 clamp(26px,4.6vw,44px)/1 var(--d);margin:16px 0 4px;min-height:2.12em;padding-bottom:.12em;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.song b{display:block;font:900 clamp(26px,4.6vw,44px)/1 var(--d);margin:16px 0 4px;min-height:2.16em;line-height:1.08;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .song span{font-weight:600;display:block;min-height:3em}
-.win{transform:scale(1.05)}.lose{transform:translateY(40px) rotate(-4deg);opacity:0}
-.side a.ear{background:#fff;color:#210d1c}
-.or{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#210d1c;border-radius:50%;width:54px;height:54px;display:grid;place-items:center;font:900 24px/1 var(--d);pointer-events:none}
-@media(max-width:700px) and (orientation:portrait){
-.gate{min-height:100svh}.cnt{font-size:15px;gap:0 12px}
-.play{min-height:100svh}.play>.bar2{padding:10px 16px;gap:8px}.play .bar2 h1{font-size:26px}.play>.bar2:last-child button{padding:8px 12px;font-size:15px}
-.duel{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}
-.bg>div{inset:50% 0 0}.bg>div:first-child{inset:0 0 50%}
-.duel::before{top:50%;bottom:auto;left:0;width:100%;height:4px;margin:-2px 0 0}
-.or{width:40px;height:40px;font-size:18px}
-.side{padding:22px 16px;gap:10px;align-content:center}
-.song{width:100%;display:grid;grid-template-columns:min(38vw,21svh) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:16px}
-.song .pic,.song>svg{grid-row:1/5;align-self:center}.song b{grid-row:2;margin:0 0 6px;min-height:0;font-size:clamp(26px,8vw,34px);-webkit-line-clamp:3}.song span:not(.pic){grid-row:3;min-height:0}
-.tl{width:100%}.side a.ear{width:100%}
-.lose{transform:translateX(60px)}}
+
 @media(hover:none){.play .sw{display:none}}
-.sw{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.sw input{width:22px;height:22px;accent-color:#d9261f}
+.sw{display:flex;gap:8px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}.sw input{width:20px;height:20px;accent-color:#fff}
 .champ{position:relative;isolation:isolate;overflow:hidden}
 .champ .in{max-width:1080px;margin:auto;padding:clamp(24px,4vw,56px) max(16px,4vw) clamp(20px,3vw,40px);display:grid;grid-template-columns:clamp(128px,30vw,340px) minmax(0,1fr);gap:16px clamp(16px,3.4vw,44px);align-items:start}
 .champ .cv{width:100%;height:auto;aspect-ratio:1;border-radius:8px;box-shadow:0 18px 50px #0006}.champ .cv svg,.champ .cv .pic{width:100%;height:100%;border-radius:8px}.champ .cv img,.champ .cv .ic{border-radius:8px}.champ .cv .ic svg{width:56px;height:56px}
@@ -168,21 +129,18 @@ select{width:100%;max-width:420px;min-height:48px;padding:8px 12px;border:2px so
 .halo>div{position:absolute;inset:-60px;filter:blur(30px) saturate(1.2);opacity:.8}.halo svg,.halo .pic{width:100%;height:100%}.halo img{border-radius:0}
 .champ::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(to bottom,transparent 45%,var(--bg)),linear-gradient(to right,var(--bg) 34%,color-mix(in srgb,var(--bg) 55%,transparent) 62%,transparent)}
 @media(max-width:640px){.champ .side2{display:contents}.champ .txt{min-height:0}.champ .more2{grid-column:1/-1}}
-.tint{--card:color-mix(in srgb,var(--ink) 11%,var(--bg));--soft:color-mix(in srgb,var(--ink) 18%,var(--bg))}
-.tint button.main{background:var(--ink);color:var(--bg)}.tint .sr i,.tint .gen .sr i{background:var(--acc)}
-.tint .figs,.tint .figs div:nth-child(n){background:var(--card);color:var(--ink)}.tint .figs{overflow:hidden}.tint .figs div+div{border-left:1px solid var(--soft)}
 .list{list-style:none;margin:0;padding:0;columns:2 340px;column-gap:36px}
 .list li{display:grid;grid-template-columns:2em 48px minmax(0,1fr);gap:12px;align-items:center;padding:7px 0;break-inside:avoid;line-height:1.25}
-.list li>b{font:900 30px/1 var(--d);text-align:right}.list svg{width:48px;height:48px;border-radius:3px}.list small{display:block;font-size:15px}.tabs{display:flex;gap:4px;background:var(--soft);padding:4px;border-radius:8px}.tabs button{background:transparent}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.list li>b{font:900 30px/1 var(--d);text-align:right}.list svg{width:48px;height:48px;border-radius:3px}.list small{display:block;font-size:15px}.tabs{display:flex;flex-wrap:wrap;gap:4px 28px}.tabs button{color:var(--dim);font:900 30px/1 var(--d)}.tabs button[aria-pressed=true]{color:var(--ink)}
 .st{display:grid;gap:14px;align-content:start}.rows{display:grid;gap:14px}
 .sr{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:4px 12px;align-items:center;line-height:1.25}.sr svg{width:52px;height:52px;border-radius:3px}.sr.no{grid-template-columns:minmax(0,1fr) auto}
 .sr strong,.sr small{display:block;overflow-wrap:anywhere}.sr small{font-size:14px}.sr>b{font:900 34px/1 var(--d);min-width:1.4em;text-align:right}
-.sr i{display:block;height:10px;border-radius:2px;background:var(--red);margin:5px 0}.gen .sr i{background:var(--blue)}
+.sr i{display:block;height:3px;background:var(--acc);margin:7px 0}
 .cv{position:relative;padding:0;width:48px;height:48px;min-height:0;background:none;border-radius:3px;display:block}
 .cv .ic{position:absolute;inset:0;display:grid;place-items:center;background:#160812a6;border-radius:3px;opacity:0;transition:opacity .15s;color:#fff}.cv .ic svg{width:20px;height:20px;fill:currentColor}
 li:hover .ic,.cv:hover .ic,.cv:focus-visible .ic,.cv.on .ic{opacity:1}@media(hover:none){.cv .ic{opacity:1;background:#16081266}}
 .go{background:none;padding:4px 0;border-radius:4px;text-align:left;font-weight:400;line-height:1.25;width:100%;overflow-wrap:anywhere}.go:hover strong{text-decoration:underline}
-dialog{--c:#2b0f20;--f:#fff;border:0;border-radius:18px;padding:0;width:min(480px,calc(100vw - 24px));max-height:88vh;background:var(--c);color:var(--f);overflow:auto;overscroll-behavior:contain;transition:background-color .25s}dialog::backdrop{background:#160812c7}
+dialog{--c:#121212;--f:#fff;border:0;border-radius:18px;padding:0;width:min(480px,calc(100vw - 24px));max-height:88vh;background:var(--c);color:var(--f);overflow:auto;overscroll-behavior:contain;transition:background-color .25s}dialog::backdrop{background:#160812c7}
 dialog :focus-visible{outline-color:var(--f)}
 .dlg{position:relative;isolation:isolate;padding:0 22px 26px}
 .art{position:absolute;inset:0 0 auto;aspect-ratio:1;z-index:-1;overflow:hidden}.art svg,.art .pic{width:100%;height:100%}.art img{border-radius:0}
@@ -192,20 +150,72 @@ dialog :focus-visible{outline-color:var(--f)}
 .dhead{margin-top:calc(min(480px,100vw - 24px)*.66 - 72px);display:grid;grid-template-columns:minmax(0,1fr) 60px;gap:4px 16px;align-items:end}
 .dhead h2{font-size:clamp(34px,9vw,46px);overflow-wrap:anywhere;line-height:.98}.dhead p{grid-column:1;font-weight:600}
 .dhead .cv{grid-column:2;grid-row:1/3;width:60px;height:60px;border-radius:50%;background:var(--f);color:var(--c)}.dhead .cv .ic{opacity:1;background:none;color:inherit}.dhead .cv .ic svg{width:24px;height:24px}
-.facts{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 14px}.facts span{background:color-mix(in srgb,var(--f) 16%,transparent);border-radius:20px;padding:5px 14px;font-weight:600;font-size:15px}.facts span:first-child{background:var(--f);color:var(--c);font-weight:800}
 .dlg .list{columns:1}.dlg .list li{grid-template-columns:48px minmax(0,1fr) auto;border-top:1px solid color-mix(in srgb,var(--f) 18%,transparent)}.dlg .list .why{opacity:.85}
-.res{font-weight:800;font-size:14px;padding:4px 11px;border-radius:14px;background:color-mix(in srgb,var(--f) 16%,transparent)}.res.l{background:var(--f);color:var(--c)}.dlg .note{margin-top:14px}
 #shr{--c:var(--bg);--f:var(--ink)}#shr>div{padding:20px;display:grid;gap:16px;justify-items:center}#shr .top{width:100%}#shr img{display:block;max-width:100%;max-height:56vh;border-radius:12px;box-shadow:0 8px 30px #0005}#shr .row{justify-content:center}
-.runs{list-style:none;margin:0;padding:0;display:grid;gap:2px}.runs li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 14px;background:var(--card);line-height:1.3}.runs li:first-child{border-radius:6px 6px 0 0}.runs li:last-child{border-radius:0 0 6px 6px}.runs li:only-child{border-radius:6px}
-.runs button:not(.main):not(.ghost){background:var(--soft)}.runs .cv{width:56px;height:56px}.runs .cv svg{width:56px;height:56px;border-radius:3px}.wait{background:linear-gradient(100deg,var(--red) 50%,var(--blue) 50.1%)}.runs small{display:block;font-size:15px}.runs .why{font-size:14px;opacity:.75}
-@media(max-width:640px){.runs li{grid-template-columns:56px minmax(0,1fr)}.runs .row{grid-column:1/-1}}
 .road li{grid-template-columns:48px minmax(0,1fr)}
-.find{display:grid;gap:8px}.find input{width:100%;max-width:520px;min-height:48px;padding:8px 14px;border:2px solid var(--ink);border-radius:6px;background:var(--card);font-size:16px}
 #found{display:grid;gap:8px}.found li{grid-template-columns:3.4em 48px minmax(0,1fr)}div.go strong,div.go small{display:block}div.go:hover strong{text-decoration:none}
-#shr .tabs{flex-wrap:wrap;justify-content:center}.list .why{font-size:14px;opacity:.75}
+.how{border-top:1px solid var(--line)}.how details{border-bottom:1px solid var(--line)}.how summary,.more summary{cursor:pointer;font-weight:600;padding:16px 0;font-size:19px}.how ol{margin:0 0 12px;padding-left:22px}.how p{margin-bottom:16px}.how a{color:inherit}.how ol,.how p{color:var(--dim)}
+.more>div{display:grid;gap:14px;padding-bottom:20px}
+.pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 48px}.pls label{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:14px;align-items:center;min-height:54px;font-weight:600;cursor:pointer;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}.pls input{width:20px;height:20px;accent-color:#fff}.pls span:last-child{color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}.pls label:has(input:not(:checked)) span{color:var(--dim)}
+.dock{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;padding:20px 0 max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000 28%)}
+.dock #msg:empty{display:none}
+.sum span{display:block;color:var(--dim)}
+.figs{display:flex;flex-wrap:wrap;gap:12px 48px}.figs div{display:flex;gap:10px;align-items:baseline;color:var(--dim)}.figs b{font:900 clamp(52px,8vw,84px)/.9 var(--d);color:var(--ink)}
+.bars{display:grid;margin-top:12px}.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:14px;align-items:center;padding:4px 0;font-weight:600;width:100%}.bar i{height:3px;background:var(--ink)}.bar span:last-child{text-align:right;color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}
+.scope{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}select{appearance:none;-webkit-appearance:none;max-width:100%;min-height:44px;padding:4px 26px 4px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;font-weight:600;font-size:17px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") right center/12px no-repeat;text-overflow:ellipsis}select option,select optgroup{background:#121212;color:#fff}
+.modes{border-top:1px solid var(--line)}.mode{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 32px;align-items:center;width:100%;padding:20px 0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400}.mode b{font:900 clamp(48px,7.4vw,92px)/.86 var(--d)}.mode strong{display:block;font-weight:600;font-size:19px;color:var(--ink)}.mode span{color:var(--dim)}
+@media(hover:hover){button.mode:hover{text-decoration:none!important}.modes:hover .mode:not(:hover) b{color:#6e6e6e}.mode b{transition:color .15s}}
+@media(max-width:640px){.mode{grid-template-columns:minmax(0,1fr);padding:18px 0}}
+.runs{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.runs li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);line-height:1.3}.runs .cv{width:56px;height:56px}.runs .cv svg{width:56px;height:56px;border-radius:4px}.wait{background:linear-gradient(90deg,#fff 49%,#000 49% 51%,#777 51%)}.runs small{display:block;font-size:15px;color:var(--dim)}.runs .why{font-size:14px}
+@media(max-width:640px){.runs li{grid-template-columns:56px minmax(0,1fr)}.runs .row{grid-column:2}.runs button.main{min-height:44px;padding:8px 18px}}
+.find{display:grid;gap:4px}.find input{width:100%;max-width:560px;min-height:52px;padding:8px 0;border:0;border-bottom:1px solid var(--dim);border-radius:0;background:none;font-size:19px;outline-offset:2px}.find input::placeholder{color:var(--dim)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 20px;margin:16px 0 14px;align-items:center;font-weight:600;font-size:16px}.facts span:not(:first-child){opacity:.8}.facts span:first-child{background:var(--f);color:var(--c);font-weight:800;border-radius:20px;padding:4px 14px}
+.res{font-weight:800;font-size:14px}.res.l{opacity:.7;font-weight:600}
+.tint{--card:color-mix(in srgb,var(--ink) 11%,var(--bg));--dim:color-mix(in srgb,var(--ink) 78%,var(--bg))}
+#shr .tabs{justify-content:center}#shr .tabs button{font-size:24px}#shr .row{justify-content:center}
+.pick12[aria-pressed=true] .pic,.pick12[aria-pressed=true]>svg{box-shadow:0 0 0 3px #000,0 0 0 6px #fff;border-radius:4px}.pick12[aria-pressed=true]::after{content:'';position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.5 3.5L15 7' fill='none' stroke='%23000' stroke-width='2.5'/%3E%3C/svg%3E") center/22px no-repeat}
+.pick12:hover{text-decoration:none!important}.pick12 small{color:var(--dim)}
+/* одна строка этапа, под ней на стыке линия прогресса */
+.bar2{padding:0 max(16px,3vw);background:#000000b3}.line{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;white-space:nowrap}.line h1{font-size:32px}.cnt{display:flex;gap:22px;font-size:16px;font-variant-numeric:tabular-nums;color:#ffffffb3}.cnt b{color:#fff;font-weight:600}.sm{display:none}
+.stick{position:sticky;top:0;z-index:2;margin:0 calc(-1*max(16px,4vw));background:#000}.stick .line{padding:0 max(16px,4vw)}
+.foot{display:flex;gap:0 32px;align-items:center;min-height:56px;position:relative}.foot button{color:#ffffffcc}.foot .sw{margin-left:auto}.foot button.ghost{color:#ffffffcc}
+.foot #msg{position:absolute;left:0;right:0;bottom:100%;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#000;padding:10px 16px;border-radius:8px 8px 0 0;font-size:15px}.foot #msg:empty{display:none}
+.song{border-radius:4px}.song:hover{text-decoration:none!important}.song svg{width:100%;height:auto;border-radius:4px}.pic svg{border-radius:4px}
+.duel::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff}
+.or{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#000;border-radius:50%;width:48px;height:48px;display:grid;place-items:center;font:900 22px/1 var(--d);pointer-events:none}
+.win{transform:scale(1.04)}.lose{transform:translateY(40px);opacity:0}
+.side a.ear{display:grid;place-items:center;min-height:44px;color:#fff;font-weight:600;text-underline-offset:5px}
+/* новый этап */
+.gate{min-height:100%;display:grid;align-content:center;padding:28px max(16px,6vw)}
+.gin{display:grid;gap:20px;max-width:1000px;width:100%;margin:auto}.gin>*{animation:gu .45s cubic-bezier(.2,.8,.2,1) both}.gin>:nth-child(2){animation-delay:.08s}.gin>:nth-child(n+3){animation-delay:.2s}@keyframes gu{from{opacity:0;transform:translateY(24px)}}
+.was{color:var(--dim);font-weight:600}.was s{text-decoration-thickness:2px}
+.gate h1{font-size:clamp(84px,17vw,220px);line-height:.84;margin-left:-.02em}.gate h1 small{display:block;font:600 20px/1.3 'Sofia Sans',system-ui,sans-serif;margin-bottom:12px}
+.gf{font-size:22px;font-weight:600}.gs{color:var(--dim)}
+.ups{display:flex;gap:8px}.ups>*{flex:0 1 72px;width:72px;height:auto;aspect-ratio:1;border-radius:4px;overflow:hidden}.ups svg{width:100%;height:100%}
+@media(max-width:700px) and (orientation:portrait){
+.gate,.play{min-height:100svh}
+.line{min-height:44px;gap:10px}.line h1{font-size:24px}.cnt{gap:10px;font:600 14px/1 'Sofia Sans Condensed','Sofia Sans',sans-serif}.lg{display:none}.sm{display:inline}
+.foot{min-height:0;gap:0;padding:0 8px env(safe-area-inset-bottom)}.foot button{flex:1 1 0;text-align:center;font-size:15px;padding:4px 2px;min-height:44px}
+.duel{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}
+.bg>div{inset:50% 0 0}.bg>div:first-child{inset:0 0 50%}
+.duel::before{top:50%;bottom:auto;left:0;width:100%;height:2px;margin:-1px 0 0}
+.or{width:38px;height:38px;font-size:17px}
+.side{padding:18px 16px;gap:10px;align-content:center}
+.song{width:100%;display:grid;grid-template-columns:min(44vw,25svh) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:18px}
+.song .pic,.song>svg{grid-row:1/5;align-self:center}.song b{grid-row:2;margin:0 0 6px;min-height:0;font-size:clamp(28px,8.6vw,38px);-webkit-line-clamp:3}.song span:not(.pic){grid-row:3;min-height:0}
+.tl{width:100%}.side a.ear{width:100%}
+.lose{transform:translateX(60px)}
+.dock .main{flex:1 1 100%}}
+@media(max-width:374px){.line{gap:8px;padding:0 12px}.line h1{font-size:21px}.cnt{gap:7px;font-size:13px}}
+@media(hover:none){.play .sw{display:none}}
 </style>
 <script>
 {
+// На английской странице шрифт рисует кириллицу болгарскими буквами, поэтому русские названия помечаем языком
+if(document.documentElement.lang!='ru'){
+  const mark=n=>{const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);for(let t=w.currentNode;t;t=w.nextNode())if(t.nodeType==3&&/[\u0400-\u04ff]/.test(t.data)&&t.parentElement&&!t.parentElement.lang)t.parentElement.lang='ru'};
+  new MutationObserver(l=>{for(const m of l)for(const n of m.addedNodes)mark(n)}).observe(document.body,{childList:true,subtree:true});
+}
 const app=document.getElementById('app'),home=app.innerHTML,$=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);h=Math.imul(h^h>>>15,2246822507);return(h^h>>>13)>>>0};
@@ -276,12 +286,12 @@ function showArt(){
 }
 
 /* ---------- версия для Mac: приложение «Музыка» через локальный сервер ---------- */
-const LOCAL=['localhost','127.0.0.1'].includes(location.hostname);let LIB=null,libErr='';
+const LOCAL=false;let LIB=null,libErr='';
 const artUrl=(s,z=250)=>LOCAL&&s.id?'/art/'+s.id:s.u?unU(s.u).replace('{w}',z).replace('{h}',z).replace('{f}','jpg'):ART[artKey(s)]?`https://coverartarchive.org/release-group/${ART[artKey(s)]}/front-${z}`:'';
 const pic=(s,z)=>{const u=artUrl(s,z),k=u&&!u.startsWith('/')||!s.id?artKey(s):'';return u||k?`<span class="pic"${u?'':` data-art="${esc(k)}" data-z="${z||250}"`}>${cover(s)}${u?`<img src="${u}" crossorigin="anonymous" alt="" onerror="this.remove()">`:''}</span>`:cover(s)};
 const preload=(ids,z=250)=>{if(S.src=='am')ids.forEach(i=>{const u=S.songs[i].u&&artUrl(S.songs[i],z);if(u){const m=new Image();m.crossOrigin='anonymous';m.src=u}});if(LOCAL)ids.forEach(i=>{if(S.songs[i].id)new Image().src='/art/'+S.songs[i].id})};
 async function api(u,post){const x=await fetch(u,post?{method:'POST'}:{}),o=await x.json();if(!x.ok)throw Error(o.error);return o}
-async function readMac(){LIB=null;libErr='';try{LIB=await(LOCAL?api('/library'):readAM())}catch(e){libErr=WEB?/40[13]|ACCESS_DENIED|UNAUTHORIZED|TOKEN/i.test([e?.errorCode,e?.message,e?.status].join())?'Вход в Apple Music устарел. Выйди и войди ещё раз.':e?.message||'Apple Music не ответила. Попробуй ещё раз.':e.message=='Failed to fetch'||e.message=='Load failed'?'GOAT выключен. Открой его ещё раз и обнови страницу.':e.message}if(S.view=='mac')render()}
+async function readMac(){LIB=null;libErr='';try{LIB=await(LOCAL?api('/library'):readAM())}catch(e){libErr=WEB?/40[13]|ACCESS_DENIED|UNAUTHORIZED|TOKEN/i.test([e?.errorCode,e?.message,e?.status].join())?'Вход в Apple Music устарел. Выйди и войди ещё раз.':e?.message||'Apple Music не ответила. Попробуй ещё раз.':e.message}if(S.view=='mac')render()}
 const collect=on=>{const m=new Map(),ids=new Set();for(const p of LIB.lists)if(on.has(p.id))for(const [id,t,a,b,g,d,x] of p.songs){const s={d,t,a:a||'Неизвестный артист',b:b?a+b:'',g:g||'Без жанра',...(LIB.am?x:LIB.sp?{sp:id}:{id:p.id+'/'+id})},k=keyOf(s);if(id&&ids.has(id)||m.has(k))continue;ids.add(id);m.set(k,s)}return[...m.values()]};
 // Архив данных Spotify: YourLibrary.json и Playlist1.json превращаются в список плейлистов
 function spotLib(texts){
@@ -311,6 +321,7 @@ const macSum=()=>{const n=collect(ticked()).length;$('b-collect').disabled=n<4;$
 
 /* ---------- Apple Music на сайте: вход, медиатека и звук через MusicKit ---------- */
 const WEB=!LOCAL&&/^http/.test(location.protocol)&&self==self.top,TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
+const BASE=document.documentElement.lang=='en'?'../':'';
 let M=null,amWait=null,amNote='',prog='';
 // Адреса обложек и отрывков храним коротко: в браузере мало места
 const IMG='https://is1-ssl.mzstatic.com/image/thumb/',SND='https://audio-ssl.itunes.apple.com/itunes-assets/';
@@ -321,7 +332,7 @@ if(WEB){
     if(TOUCH&&String(u).startsWith('https://authorize.music.apple.com/')){try{sessionStorage.setItem('goat-login',1)}catch{}location.assign(u);return window}
     return open0.call(window,u,...a)};
   amWait=(async()=>{
-    const {token}=await fetch('musickit.json',{cache:'no-cache'}).then(x=>x.ok?x.json():{});if(!token)throw Error('no token');
+    const {token}=await fetch(BASE+'musickit.json',{cache:'no-cache'}).then(x=>x.ok?x.json():{});if(!token)throw Error('no token');
     if(!window.MusicKit)await new Promise((ok,no)=>{document.addEventListener('musickitloaded',ok,{once:true});const e=document.createElement('script');e.src='https://js-cdn.music.apple.com/musickit/v3/musickit.js';e.onerror=()=>no(Error('blocked'));document.head.append(e);setTimeout(()=>no(Error('timeout')),25000)});
     M=await MusicKit.configure({developerToken:token,app:{name:'GOAT',build:'1'}})||MusicKit.getInstance();
   })();
@@ -369,7 +380,7 @@ async function refill(){ // адреса обложек и отрывков не
 }
 // Отрывки: несколько плееров, чтобы текущая и следующая пара были загружены заранее
 const HUSH='data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
-const tapes=[];let freed=false;
+const tapes=[];let freed=false,kitFreed=false;
 function tape(u){
   let t=tapes.find(x=>x.u==u);
   if(!t){t=tapes.length<5?{a:new Audio()}:tapes.filter(x=>x.a!==P?.a).sort((x,y)=>x.n-y.n)[0];if(!tapes.includes(t))tapes.push(t);t.u=u;t.a.preload='auto';t.a.src=u}
@@ -377,6 +388,7 @@ function tape(u){
 }
 const warm=ids=>{if(freed)ids.forEach(i=>{const s=S.songs[i];if(s?.am&&s.p)tape(unP(s.p))})};
 if(WEB)for(const ev of['click','keydown'])document.addEventListener(ev,()=>{ // браузер разрешает звук после первого нажатия
+  if(M&&!kitFreed&&S.src=='am'){kitFreed=true;try{M.deferPlayback()}catch{}} // плеер Apple готовит свои элементы прямо в момент нажатия, иначе iPhone не даст им играть
   if(freed||S.src!='am')return;freed=true;
   while(tapes.length<5)tapes.push({a:new Audio(),n:0,u:''});
   for(const t of tapes)if(!t.u){t.a.src=HUSH;t.a.play().catch(()=>{})}
@@ -386,15 +398,21 @@ let whole=null; // песня, которую слушают целиком
 const isWhole=s=>!!s.am&&(!s.p||whole!=null&&S.songs[whole]===s);
 async function amPlay(s,at){
   await amWait;if(!M.isAuthorized)throw Error('Вход в Apple Music устарел. Нажми «К медиатеке» и выбери плейлисты заново.');await land();
-  let ok=0;for(const id of[s.c,s.am])if(id&&!ok)try{await M.setQueue({song:id,startTime:at,startPlaying:true});ok=1}catch{}
+  const tap=()=>Object.assign(Error('Нажми ▶ ещё раз, и песня заиграет.'),{tap:1});
+  let ok=0;for(const id of[s.c,s.am])if(id&&!ok)try{await M.setQueue({song:id,startTime:at,startPlaying:true});ok=1}catch(e){if(/USER_INTERACTION|NotAllowed/i.test([e?.errorCode,e?.name,e?.message].join()))throw tap()}
   if(!ok)throw Error('Эту песню Apple Music сейчас не включает.');
-  for(let k=0;!M.isPlaying;k++){if(k>80)throw Error('Песня не заиграла. Нажми ещё раз.');await new Promise(x=>setTimeout(x,150))}
+  for(let k=0;!M.isPlaying;k++){if(k>60)throw tap();await new Promise(x=>setTimeout(x,150))}
 }
 function startAM(i,at){
-  const s=S.songs[i];if(P?.a)P.a.pause();if(whole!=null&&whole!==i)whole=null;
+  const s=S.songs[i];
+  if(P?.full&&P.ready&&P.i===i&&isWhole(s)){ // песня уже в плеере: включаем сразу, без новой загрузки
+    const me=P,to=at!=null&&Math.abs(at-me.pos)>1?at:null;me.on=me.load=true;ui();
+    M.play().then(async()=>{if(to!=null)await M.seekToTime(to);if(P!==me||!me.on)return void M.pause();me.pos=to??M.currentPlaybackTime;me.t=performance.now();me.load=false;say('');ui()},()=>{me.on=me.load=me.ready=false;say('Песня не включилась. Нажми ещё раз.');ui()});return;
+  }
+  if(P?.a)P.a.pause();if(whole!=null&&whole!==i)whole=null;
   if(isWhole(s)){
     const d=s.d||0,me=P={i,full:1,pos:at??d*.3,dur:d,on:true,load:true,t:0};ui();
-    return remote(async()=>{await amPlay(s,Math.round(me.pos));if(P!==me||!me.on)return void M.pause();me.dur=M.currentPlaybackDuration||d;me.pos=M.currentPlaybackTime||me.pos;me.t=performance.now();me.load=false;say('');ui()});
+    return remote(async()=>{try{await amPlay(s,Math.round(me.pos))}catch(e){me.ready=!!e.tap;throw e}me.ready=true;if(P!==me||!me.on)return void M.pause();me.dur=M.currentPlaybackDuration||d;me.pos=M.currentPlaybackTime||me.pos;me.t=performance.now();me.load=false;say('');ui()});
   }
   if(P?.full&&P.on)remote(()=>M.pause());
   const a=tape(unP(s.p)),me=P={i,a,pos:at||0,dur:a.duration||30,on:true,load:true,t:0};
@@ -420,10 +438,6 @@ const clock=x=>(x/60|0)+':'+String(x%60|0).padStart(2,'0');
 const ICON={play:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l13 8-13 8z"/></svg>',stop:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg>'};
 // Команды «Музыке» идут по одной, устаревшие пропускаются
 async function remote(f){job=f;if(working)return;working=true;while(job){const g=job;job=null;try{await g()}catch(e){if(P)P.on=P.load=false;say(e.message);ui()}}working=false}
-const NEED=3;let oldSrv=false; // версия server.mjs, с которой работает эта страница
-const warn=()=>{if(oldSrv&&!$('old'))app.insertAdjacentHTML('beforebegin','<p id="old" role="alert">Запущена старая версия GOAT, звук и перемотка с ней не работают. Закрой её, открой новую и обнови страницу.</p>')};
-if(LOCAL)new EventSource('/alive'); // пока страница открыта, приложение работает
-if(LOCAL)api('/version').then(o=>o.version,()=>0).then(v=>{oldSrv=v!=NEED;warn()});
 function synth(s,at){
   const {r,sc,base,step,ty}=tune(s),mel=()=>Array.from({length:8},()=>r()<.2?null:sc[r()*5|0]),A=mel(),B=mel(),t0=ac.currentTime+.04-at;
   const note=(f,t,d,type,v)=>{if(t<ac.currentTime)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);nodes.push(o)};
@@ -609,32 +623,31 @@ const taste=i=>hash(S.songs[i].t+S.songs[i].a+'вкус');
 /* ---------- экраны ---------- */
 const line=s=>esc(s.t)+', '+esc(s.a);
 const bars=(list,k)=>list.map(([n,c])=>`<button class="bar" data-act="scope" data-v="${k}:${esc(n)}"><span>${esc(n)}</span><i style="width:${Math.max(2,c/list[0][1]*100)}%"></i><span>${c}</span></button>`).join('');
+const NAV=`<header class="nav"><button data-act="home" aria-label="На главную"><strong>GOAT</strong></button><a href="en/" data-lang="en" lang="en">English</a></header>`;
+// Линия на стыке: сколько сыграно в текущем этапе
+let seamWas=0;
+const seam=v=>{const from=v<seamWas?0:seamWas;seamWas=v;return`<div class="seam" role="progressbar" aria-valuenow="${Math.round(v*100)}" aria-label="Этап пройден"><i id="seam" data-p="${v}" style="transform:scaleX(${from})"></i></div>`};
+const of=(a,b)=>`${a}<span class="lg"> из </span><span class="sm">/</span>${b}`;
 const views={
-  home:()=>LOCAL?home.replace('data-act="demo">Играть с демо-медиатекой','data-act="mac">Открыть мою Музыку').replace(/Это прототип: 1000[^<]*/,'Песни, обложки и звук берутся из приложения «Музыка» на этом Mac.'):WEB?home
-    .replace('<button id="b-demo" data-act="demo">Играть с демо-медиатекой</button>','<button id="b-am" data-act="amlogin">Открыть мой Apple Music</button><button id="b-demo" class="ghost" data-act="demo">Попробовать на демо</button>')
-    .replace('Загрузить свои песни</button>','У меня Spotify или список</button>')
-    .replace(/Это прототип: 1000[^<]*/,'Нужна подписка Apple Music. Сайт только читает твои песни и ничего в медиатеке не меняет.')
-    .replace('role="status" hidden></p>',amNote?`role="status" style="font-weight:800">${esc(amNote)}</p>`:'role="status" hidden></p>'):home,
+  home:()=>amNote?home.replace('role="status" hidden></p>',`role="status">${esc(amNote)}</p>`):home,
   mac(){
     const u=S.run;
-    if(WEB&&libErr)return`<div class="wrap"><h1>Не получилось прочитать медиатеку</h1><p>${esc(libErr)}</p><div class="row"><button id="b-mac" class="main" data-act="mac">Попробовать снова</button><button id="b-out" data-act="amout">Выйти из Apple Music</button><button id="b-home" class="ghost" data-act="home">Назад</button></div></div>`;
-    if(WEB&&!LIB)return`<div class="wrap"><h1>Читаю твою медиатеку</h1><p id="prog" role="status">${esc(prog)}</p><p>Обычно это меньше минуты. Не закрывай страницу.</p></div>`;
-    if(libErr)return`<div class="wrap"><h1>Не получилось прочитать «Музыку»</h1><p>${esc(libErr)}</p><div class="row"><button id="b-mac" class="main" data-act="mac">Попробовать снова</button><button id="b-home" class="ghost" data-act="home">Назад</button></div></div>`;
-    if(!LIB)return`<div class="wrap"><h1>Читаю твою «Музыку»</h1><p role="status">Если Mac спросит, можно ли управлять «Музыкой», разреши. С большой медиатекой это может занять пару минут.</p></div>`;
-    return`<div class="wrap"><div class="top"><h1>Что участвует?</h1><button id="b-home" class="ghost" data-act="home">Назад</button></div><p>Отметь плейлисты, песни из которых идут в турнир. Повторы отсеются сами.${u&&u.phase!='done'?' Текущий турнир останется в списке «Мои турниры».':''}</p>
-    <div class="row"><button id="b-on" data-act="macall" data-v="1">Отметить все</button><button id="b-off" data-act="macall" data-v="">Снять все</button></div>
+    if(WEB&&libErr)return`<div class="wrap">${NAV}<h1>Не получилось прочитать медиатеку</h1><p>${esc(libErr)}</p><div class="row"><button id="b-mac" class="main" data-act="mac">Попробовать снова</button><button id="b-out" data-act="amout">Выйти из Apple Music</button><button id="b-home" class="ghost" data-act="home">Назад</button></div></div>`;
+    if(WEB&&!LIB)return`<div class="wrap">${NAV}<h1>Читаю твою медиатеку</h1><p id="prog" role="status">${esc(prog)}</p><p class="note">Обычно это меньше минуты. Не закрывай страницу.</p></div>`;
+        return`<div class="wrap" style="padding-bottom:0">${NAV}<div class="st"><h1>Что участвует?</h1><p>Отметь плейлисты, песни из которых идут в турнир. Повторы отсеются сами.${u&&u.phase!='done'?' Текущий турнир останется в списке «Мои турниры».':''}</p>
+    <div class="row"><button id="b-on" data-act="macall" data-v="1">Отметить все</button><button id="b-off" data-act="macall" data-v="">Снять все</button></div></div>
     <div class="pls">${LIB.lists.map((p,i)=>`<label for="p${i}"><input type="checkbox" id="p${i}" value="${esc(p.id)}"${p.on?' checked':''}><span>${esc(p.name)}</span><span>${p.songs.length}</span></label>`).join('')}</div>
-    ${LIB.bad.length?`<p class="note">Не прочитались: ${LIB.bad.map(esc).join(', ')}</p>`:''}<div class="row"><button id="b-collect" class="main" data-act="collect">Собрать медиатеку</button>${LIB.am?'<button id="b-out" class="ghost" data-act="amout">Выйти из Apple Music</button>':''}</div><p id="msg" role="status"></p></div>`;
+    ${LIB.bad.length?`<p class="note">Не прочитались: ${LIB.bad.map(esc).join(', ')}</p>`:''}<div class="dock"><button id="b-collect" class="main" data-act="collect">Собрать медиатеку</button>${LIB.am?'<button id="b-out" class="ghost" data-act="amout">Выйти из Apple Music</button>':''}<p id="msg" role="status"></p></div></div>`;
   },
   stats(){
     const g=count(s=>s.g),a=count(s=>s.a),known=g.some(x=>x[0]!='Без жанра'),N=known?Math.max(8,Math.min(14,g.length)):14;
-    return`<div class="wrap"><div class="top"><h1>${S.src=='demo'?'Демо-медиатека':'Твоя медиатека'}</h1><div class="row">${S.src=='mac'||S.src=='am'?'<button id="b-mac" data-act="mac">Выбрать плейлисты</button>':''}<button id="b-home" class="ghost" data-act="home">Сменить медиатеку</button></div></div>
+    return`<div class="wrap">${NAV}<div class="st"><h1 class="sum">${songsN(S.songs.length)}<span>${pl(a.length,'артист','артиста','артистов')}${known?', '+pl(g.length,'жанр','жанра','жанров'):''}</span></h1>
+    <div class="row">${S.src=='mac'||S.src=='am'?'<button id="b-mac" class="ghost" data-act="mac">Выбрать плейлисты</button>':''}<button id="b-home" class="ghost" data-act="home">Сменить медиатеку</button></div></div>
     ${runs()}
-    <div class="figs"><div><b>${S.songs.length}</b>${songsN(S.songs.length).split(' ')[1]}</div><div><b>${a.length}</b>${pl(a.length,'артист','артиста','артистов').split(' ')[1]}</div><div><b>${known?g.length:'–'}</b>${known?pl(g.length,'жанр','жанра','жанров').split(' ')[1]:'жанров нет в списке'}</div></div>
+    <section id="modes" class="st"><h2>${S.run||S.hist.length?'Новый турнир':'Выбери турнир'}</h2><div class="scope"><label for="scope">Играют</label><select id="scope"><option value="all">вся медиатека</option>${known?`<optgroup label="Жанры">${g.map(x=>opt('g',x)).join('')}</optgroup>`:''}<optgroup label="Артисты">${a.filter(x=>x[1]>3).map(x=>opt('a',x)).join('')}</optgroup></select></div><div class="modes">${modes()}</div></section>
     ${finder()}
     ${S.src=='own'?`<details class="more imp" id="more"><summary>Не хватает песен? Добавь плейлисты</summary><div><p>Песни из плейлистов не всегда попадают в общий список медиатеки. Открой плейлист в Apple Music, выдели всё, скопируй и вставь сюда. Можно добавлять плейлисты по одному, повторы отсеются сами.</p><label for="txt"><b>Песни из плейлиста</b></label><textarea id="txt" placeholder="Исполнитель – Название"></textarea><div class="row"><button id="b-parse" class="main" data-act="parse">Добавить в медиатеку</button><label for="file" class="note"><b>или файлы</b> <input id="file" type="file" multiple accept=".zip,.txt,.csv,.tsv,.json,.xml"></label></div></div></details><p id="msg" role="status" style="font-weight:800"></p>`:''}
-    <div class="cols">${known?`<section><h2>Жанры</h2><div class="bars">${bars(g.slice(0,14),'g')}</div></section>`:''}<section class="arts"><h2>Артисты</h2><div class="bars">${bars(allArt?a:a.slice(0,N),'a')}</div>${a.length>N?`<button id="b-more" class="ghost" data-act="allart">${allArt?'Свернуть':'Показать всех'}</button>`:''}</section></div>
-    <section id="modes" style="display:grid;gap:16px"><h2>Выбери турнир</h2><label for="scope">Какие песни участвуют. Можно нажать на жанр или артиста выше.</label><select id="scope"><option value="all">Вся медиатека</option>${known?`<optgroup label="Жанры">${g.map(x=>opt('g',x)).join('')}</optgroup>`:''}<optgroup label="Артисты">${a.filter(x=>x[1]>3).map(x=>opt('a',x)).join('')}</optgroup></select><div class="modes">${modes()}</div></section></div>`;
+    <div class="cols">${known?`<section><h2>Жанры</h2><div class="bars">${bars(g.slice(0,14),'g')}</div></section>`:''}<section class="arts"><h2>Артисты</h2><div class="bars">${bars(allArt?a:a.slice(0,N),'a')}</div>${a.length>N?`<button id="b-more" class="ghost" data-act="allart">${allArt?'Свернуть':'Показать всех'}</button>`:''}</section></div></div>`;
   },
   run(){const u=S.run;return u.phase=='screen'?screen(u):u.phase=='done'?result(u):duel(u)}
 };
@@ -642,20 +655,17 @@ const opt=(k,[n,c])=>{const v=k+':'+n;return`<option value="${esc(v)}"${S.scope=
 function modes(){
   const p=pool(),n=p.length,q=Math.min(32,n),th=thin(p,rng(1)),scr=n>128?Math.ceil(th.ids.length/12):0,f=Math.min(128,n);
   if(n<4)return'<p>Здесь меньше четырёх песен. Для турнира выбери жанр, артиста или медиатеку побольше.</p>';
-  const card=(id,on,h,d,m)=>`<div class="mode${on?' on':''}"><h2>${h}</h2><strong>${m}</strong><p>${d}</p><button id="b-${id}" data-act="begin" data-v="${id}">Начать</button></div>`;
-  return card('quick',0,'Быстрый',`${songsN(q)}${n>32?' наугад':''}, на вылет. Проиграла – выбыла, финал последний. Места остальных зависят от того, как далеко они прошли. Итог: топ-${Math.min(10,q)}.`,`${matchN(koN(q))}, ${mins(koN(q)*5)}`)
-  +card('full',1,'Полный',(scr?`Сначала отметишь достойных по обложкам: ${pl(scr,'экран','экрана','экранов')}. До 128 песен сыграют 7 раундов и финал.${th.lim?` Из-за размера медиатеки берём до ${songsN(th.lim)} на артиста.`:''}`:'Все песни играют несколько раундов с соперниками своего уровня, лучшие выходят в финал.')+` Итог: топ-${Math.min(100,f)}.`,`${scr?'до '+lgN(f)+' матчей':matchN(lgN(f))}, ${mins(lgN(f)*5+scr*8)}`)
-  +(n>32?card('all',0,'Марафон',`Все ${songsN(n)} играют один на один, без отбора. Проиграла – выбыла, финал последний. Итог: топ-${Math.min(100,n)}. Прогресс сохраняется.`,`${matchN(koN(n))}, ${mins(koN(n)*5)}`):'');
+  const card=(id,h,d,m)=>`<button class="mode" id="b-${id}" data-act="begin" data-v="${id}"><b>${h}</b><span><strong>${m}</strong>${d}</span></button>`;
+  return card('quick','Быстрый',`${songsN(q)}${n>32?' наугад':''}, на вылет. Проиграла – выбыла, финал последний. Места остальных зависят от того, как далеко они прошли. Итог: топ-${Math.min(10,q)}.`,`${matchN(koN(q))}, ${mins(koN(q)*5)}`)
+  +card('full','Полный',(scr?`Сначала отметишь достойных по обложкам: ${pl(scr,'экран','экрана','экранов')}. До 128 песен сыграют 7 раундов и финал.${th.lim?` Из-за размера медиатеки берём до ${songsN(th.lim)} на артиста.`:''}`:'Все песни играют несколько раундов с соперниками своего уровня, лучшие выходят в финал.')+` Итог: топ-${Math.min(100,f)}.`,`${scr?'до '+lgN(f)+' матчей':matchN(lgN(f))}, ${mins(lgN(f)*5+scr*8)}`)
+  +(n>32?card('all','Марафон',`Все ${songsN(n)} играют один на один, без отбора. Проиграла – выбыла, финал последний. Итог: топ-${Math.min(100,n)}. Прогресс сохраняется.`,`${matchN(koN(n))}, ${mins(koN(n)*5)}`):'');
 }
 function screen(u){
   const P=Math.ceil(u.ids.length/12),ids=u.ids.slice(u.page*12,u.page*12+12);
-  return`<div class="wrap" style="gap:18px"><div class="top"><h1>${u.pass>1?'Ещё один отбор':'Кто достоин топа?'}</h1><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div>
-  <p>${u.pass>1?`Отмечено слишком много: ${songsN(u.ids.length)}. Оставь до 128.`:'Отметь песни, которые могут попасть в твой топ. Остальные выбывают.'}</p>
-  <div class="track"><i style="width:${(u.page+1)/P*100}%"></i></div>
+  return`<div class="wrap" style="gap:20px;padding-bottom:0"><div class="stick"><div class="line"><h1>${u.pass>1?'Ещё один отбор':'Кто достоин топа?'}</h1><span class="cnt"><b>Отмечено <span id="cnt">${u.picks.length}</span></b><span>${of(u.page+1,P)}</span></span></div>${seam((u.page+1)/P)}</div>
+  <p class="note">${u.pass>1?`Отмечено слишком много: ${songsN(u.ids.length)}. Оставь до 128.`:'Отметь песни, которые могут попасть в твой топ. Остальные выбывают.'}</p>
   <div class="grid">${ids.map(i=>`<button class="pick12" data-act="tick" data-v="${i}" aria-pressed="${u.picks.includes(i)}">${pic(S.songs[i])}${esc(S.songs[i].t)}<small>${esc(S.songs[i].a)}</small></button>`).join('')}</div>
-  <div class="row"><button id="b-back" data-act="pback"${u.page?'':' disabled'}>Назад</button><button id="b-next" class="main" data-act="pnext">${u.page+1<P?'Дальше':'К матчам'}</button><span>Экран ${u.page+1} из ${P}. Отмечено: <b id="cnt">${u.picks.length}</b></span></div>
-  <p id="msg" role="status"></p>
-  <div class="row"><button id="b-stop" class="ghost" data-act="pstop">Закончить отбор сейчас</button>${S.src=='demo'?`<button id="b-auto" class="ghost" data-act="pauto">Отметить за меня</button>`:''}</div></div>`;
+  <div class="dock"><p id="msg" role="status" style="flex:1 1 100%"></p><button id="b-next" class="main" data-act="pnext">${u.page+1<P?'Дальше':'К матчам'}</button><button id="b-back" data-act="pback"${u.page?'':' disabled'}>Назад</button><button id="b-stop" class="ghost" data-act="pstop">Закончить отбор</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-auto" class="ghost" data-act="pauto">Отметить за меня</button>`:''}</div></div>`;
 }
 // Где послушать, если звук нельзя включить прямо здесь
 function outside(x,c){
@@ -666,22 +676,20 @@ function outside(x,c){
 // Начало нового этапа: показываем один раз, до первого матча
 const gate=()=>{const u=S.run,v=live?.s.value;return S.view=='run'&&u?.phase=='duel'&&!!u.log&&v.n==1&&u.seen!==u.log.length};
 let gateAt=0;
-const steps=v=>`<div class="steps" role="img" aria-label="Этап ${v.st} из ${v.sts}">${Array.from({length:v.sts},(_,k)=>`<i${k+1==v.st?' class="now"':''}><b style="width:${k+1<v.st?100:k+1==v.st?(v.n-1)/v.of*100:0}%"></b></i>`).join('')}</div>`;
 function next(u){
   const v=live.s.value,G=games(u),was=G.at(-1).label,up=G.filter(x=>x.label==was).slice(-6).map(x=>x.win);gateAt=performance.now();
-  return`<div class="gate"><div class="gin"><p class="was"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>${was}: сыграно</p>
-  <h1 id="g-h"><small>${v.q==1?'Последний матч':'Новый этап'}</small>${v.label}</h1>
+  return`<div class="gate"><div class="gin"><p class="was"><s>${was}</s></p>
+  <h1 id="g-h"><small>${v.q==1?'Последний матч':`Этап ${v.st} из ${v.sts}`}</small>${v.label}</h1>
   <p class="gf">${v.q?'Осталось '+songsN(v.left):'Играют '+songsN(v.left)}, ${matchN(v.of)}</p>
   ${v.q==1?'':`<div class="ups" aria-hidden="true">${up.map(i=>pic(S.songs[i])).join('')}</div><p class="gs">${v.q&&v.q>=u.mix?'Пары этого этапа остались прежними.':'Песни перемешаны, пары новые.'}</p>`}
-  <div class="gp">${steps(v)}<span>Этап ${v.st} из ${v.sts}</span></div>
-  <div class="row"><button id="b-go" data-act="stagego">${v.q==1?'К финалу':'Начать этап'}</button><button id="b-undo" class="ghost" data-act="undo">Отменить последний выбор</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div></div></div>`;
+  <div class="row"><button id="b-go" class="main" data-act="stagego">${v.q==1?'К финалу':'Начать этап'}</button><button id="b-undo" class="ghost" data-act="undo">Отменить последний выбор</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div></div></div>`;
 }
 function duel(u){
   if(gate())return next(u);
   const m=live.s.value,T=total(u),side=(i,c)=>`<div class="side" data-i="${i}"><button class="song" id="s${c}" data-act="win" data-v="${c}" aria-label="Выбрать: ${line(S.songs[i])}">${pic(S.songs[i],500)}<b>${esc(S.songs[i].t)}</b><span>${esc(S.songs[i].a)}</span></button>${canPlay(S.songs[i])?`<div class="tl${S.songs[i].am&&S.songs[i].p&&S.songs[i].f?' am':''}"><button class="ear" id="e${c}" data-act="ear" data-v="${i}"></button><input type="range" id="r${c}" data-i="${i}" min="0" max="1" step="0.1" aria-label="Момент песни">${S.songs[i].am&&S.songs[i].p&&S.songs[i].f?`<button class="whole" id="w${c}" data-act="whole" data-v="${i}" aria-pressed="false">Вся песня</button>`:''}<small><span id="t${c}"></span><span id="d${c}"></span></small></div>`:outside(S.songs[i],c)}</div>`;
-  return`<div class="play"><div class="bar2"><div class="top"><h1>${m.label}</h1><span class="cnt"><b>Матч ${m.n} из ${m.of}</b><span>Этап ${m.st} из ${m.sts}</span><span>Всего сыграно ${u.log.length} из ${T}</span></span></div>${steps(m)}</div>
+  return`<div class="play"><div class="bar2 line"><h1>${m.label}</h1><span class="cnt"><b>Матч ${of(m.n,m.of)}</b><span>Этап ${of(m.st,m.sts)}</span><span>Всего ${of(u.log.length,T)}</span></span></div>${seam((m.n-1)/m.of)}
   <div class="duel"><div class="bg">${[m.a,m.b].map((i,c)=>`<div id="bg${c}"><div class="blur">${pic(S.songs[i])}</div></div>`).join('')}</div>${side(m.a,0)}${side(m.b,1)}<div class="or">или</div></div>
-  <div class="bar2 row" style="display:flex"><button id="b-undo" data-act="undo"${u.log?'':' disabled'}>Отменить</button><button id="b-coin" data-act="coin">Монетка</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-fin" class="ghost" data-act="auto">Доиграть за меня</button>`:''}${S.src=='demo'||LOCAL||S.src=='am'?`<label class="sw" for="auto"><input type="checkbox" id="auto"${auto?' checked':''}>Играть при наведении</label>`:''}<p id="msg" role="status"></p></div></div>`;
+  <div class="bar2 foot"><button id="b-undo" data-act="undo"${u.log?'':' disabled'}>Отменить</button><button id="b-coin" data-act="coin">Монетка</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-fin" class="ghost" data-act="auto">Доиграть за меня</button>`:''}${S.src=='demo'||LOCAL||S.src=='am'?`<label class="sw" for="auto"><input type="checkbox" id="auto"${auto?' checked':''}>Играть при наведении</label>`:''}<p id="msg" role="status"></p></div></div>`;
 }
 const topOf=u=>Object.assign(live.s.value.slice(0,u.mode=='quick'?10:100),{how:live.s.value.how});
 let tab='top';
@@ -720,7 +728,7 @@ function found(){
   if(!H.length)return'<p>Такой песни в этой медиатеке нет. Проверь название или попробуй имя артиста.</p>';
   return`<p class="note">${pl(H.length,'песня нашлась','песни нашлись','песен нашлось')}${H.length>30?', показаны первые 30. Уточни запрос.':''}</p><ol class="list found">${L.map(([i,n,why,open])=>`<li><b>${n||'–'}</b>${cv(i)}${open?go(i,`<small class="why">${esc(why)}</small>`):`<div class="go"><strong>${esc(S.songs[i].t)}</strong><small>${esc(S.songs[i].a)}</small><small class="why">${esc(why)}</small></div>`}</li>`).join('')}</ol>`;
 }
-const finder=()=>`<div class="find"><label for="find"><b>Найти песню</b></label><input id="find" type="search" value="${esc(ask)}" placeholder="Название или артист" autocomplete="off" spellcheck="false"><div id="found" aria-live="polite">${found()}</div></div>`;
+const finder=()=>`<div class="find"><label for="find"><h2>Найти песню</h2></label><input id="find" type="search" value="${esc(ask)}" placeholder="Название или артист" autocomplete="off" spellcheck="false"><div id="found" aria-live="polite">${found()}</div></div>`;
 app.addEventListener('input',e=>{if(e.target.id!='find')return;ask=e.target.value;$('found').innerHTML=found();if($('toplist'))$('toplist').hidden=!!ask.trim();ui();clearTimeout(askT);askT=setTimeout(()=>findArt(hits().slice(0,30),1),400)});
 // Цвет карточки: самый заметный цвет обложки, затемнённый или осветлённый, чтобы текст читался
 const lum=c=>{const [r,g,b]=c.map(v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
@@ -803,12 +811,25 @@ function result(u){
   ${top?finder()+`<div id="toplist"${ask.trim()?' hidden':''}><ol class="list">${t.map((i,k)=>`<li><b>${k+1}</b>${cv(i)}${go(i,k?`<small class="why">${esc(t.how.get(i))}</small>`:'')}</li>`).join('')}</ol>
   <p class="note">Как посчитано: чем дальше песня прошла, тем она выше. Если две вылетели в одном раунде, выше та, что уступила более сильной.${u.mode=='full'&&t.length>16?' Не попавшие в финал идут по числу побед и силе соперников.':''}</p></div>`:numbers(u,t)}</div>`;
 }
+// Главная: две песни спорят за место, проигравшую сменяет следующая
+const FACE=[['Billie Jean','Michael Jackson'],['Группа крови','Кино'],['Creep','Radiohead'],['Toxic','Britney Spears'],['Кукушка','Кино'],['Get Lucky','Daft Punk'],['Antifragile','LE SSERAFIM'],['Zombie','The Cranberries'],['One More Time','Daft Punk'],['Dreams','Fleetwood Mac'],['Umbrella','Rihanna'],['Yesterday','The Beatles'],['Hey Ya!','OutKast'],['Numb','Linkin Park']];
+let faceT,faceBusy=false,duo=[0,1],faceN=2;
+const faceB=c=>`<button data-act="face" data-v="${c}"><b>${FACE[duo[c]][0]}</b><small>${FACE[duo[c]][1]}</small></button>`;
+function face(){
+  $('face').innerHTML=faceB(0)+'<div class="vs">или</div>'+faceB(1);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)faceT=setInterval(()=>{if(!document.hidden)facePick(Math.random()<.5?0:1)},2900);
+}
+function facePick(win){
+  const L=$('face')?.querySelectorAll('button')[1-win];if(!L||faceBusy)return;faceBusy=true;L.classList.add('out');
+  setTimeout(()=>{faceBusy=false;do faceN=(faceN+1)%FACE.length;while(duo.includes(faceN));duo[1-win]=faceN;if(!L.isConnected)return;L.outerHTML=faceB(1-win);$('face').querySelectorAll('button')[1-win].classList.add('new')},620);
+}
 function render(keep){
   hush();if(!keep)ask='';
   if(S.run&&live?.s.done&&S.run.phase=='done'){const u=S.run;u.win={...S.songs[live.s.value[0]]};if(u.at)u.end??=Date.now()}
   save();const f=document.activeElement?.id;
   if(S.view=='run'&&S.run.phase!='screen'&&!live)replay();
-  app.innerHTML=views[S.view]();dress();
+  app.innerHTML=views[S.view]();dress();clearInterval(faceT);if(S.view=='home')face();
+  {const e=$('seam');if(e)requestAnimationFrame(()=>requestAnimationFrame(()=>e.style.transform=`scaleX(${e.dataset.p})`))}
   if(S.view=='mac'&&LIB)macSum();ui();
   if(S.view=='run'){const u=S.run,m=!live?.s.done&&live?.s.value;findArt(u.phase=='screen'?u.ids.slice(u.page*12,u.page*12+24):u.phase=='done'?topOf(u):[m.a,m.b],1);if(!keep||u.log.length<2)findArt(u.ids)}
   if(S.view=='run'&&!keep){if(S.run.phase=='screen')preload(S.run.ids.slice((S.run.page+1)*12,(S.run.page+2)*12));else if(S.run.phase=='duel'&&S.run.ids.length<=128&&S.src!='am')preload(S.run.ids)}
@@ -888,7 +909,7 @@ function wrap(x,t,w,max){const L=[''];for(const q of t.split(' ')){const n=(L.at
 const fonts=async()=>{try{await Promise.all([document.fonts.load('900 90px '+HEAD.split(',')[0],'Песня Song'),...[400,600,800].map(w=>document.fonts.load(w+' 40px "Sofia Sans"','Песня Song'))])}catch{}};
 async function sheet(i,H){ // обложка, которая уходит в свой цвет
   await fonts();
-  const m=await art(i),t=tone(mainColor(m)),k=document.createElement('canvas');k.width=1080;k.height=H;const x=k.getContext('2d'),[a,b,c]=t.c.match(/\d+/g);
+  const m=await art(i),t=tone(mainColor(m)),k=document.createElement('canvas');k.width=1080;k.height=H;const x=k.getContext('2d');try{x.lang='ru'}catch{}const [a,b,c]=t.c.match(/\d+/g);
   x.fillStyle=t.c;x.fillRect(0,0,1080,H);square(x,m,0,0,1080);
   const g=x.createLinearGradient(0,0,0,1080);for(const [p,o] of(H>1500?[[.18,0],[.36,.62],[.5,.92],[.7,1],[1,1]]:[[.3,0],[.52,.62],[.68,.93],[.82,1],[1,1]]))g.addColorStop(p,`rgba(${a},${b},${c},${o})`);x.fillStyle=g;x.fillRect(0,0,1080,1081);
   x.textBaseline='alphabetic';return{k,x,f:t.f,c:t.c};
@@ -921,7 +942,7 @@ async function arts(ids,note){ // обложки по несколько шту�
 async function page(u,W,bodyH,sub){
   await fonts();
   const t=topOf(u),s=S.songs[t[0]],m=await art(t[0]),c=tone(mainColor(m)),HH=620,H=HH+bodyH+110,k=document.createElement('canvas');k.width=W;k.height=H;
-  const x=k.getContext('2d'),rgb=c.c.match(/\d+/g).join();x.textBaseline='alphabetic';x.fillStyle=c.c;x.fillRect(0,0,W,H);
+  const x=k.getContext('2d'),rgb=c.c.match(/\d+/g).join();try{x.lang='ru'}catch{}x.textBaseline='alphabetic';x.fillStyle=c.c;x.fillRect(0,0,W,H);
   let b=m;for(const z of[96,24,12,24,48,96,192]){const q=document.createElement('canvas');q.width=q.height=z;const y=q.getContext('2d');y.imageSmoothingQuality='high';const e=Math.min(b.width,b.height);y.drawImage(b,(b.width-e)/2,(b.height-e)/2,e,e,0,0,z,z);b=q} // размытие без filter: его нет в Safari
   x.imageSmoothingQuality='high';x.globalAlpha=.8;x.drawImage(b,0,48,192,96,W*.3,0,W*.7,HH);x.globalAlpha=1;
   for(const [X,Y,stops] of[[W,0,[[.3,1],[.62,.6],[1,.12]]],[0,HH,[[0,0],[.5,.1],[1,1]]]]){const g=x.createLinearGradient(0,0,X,Y);for(const [p,o] of stops)g.addColorStop(p,`rgba(${rgb},${o})`);x.fillStyle=g;x.fillRect(0,0,W,HH+1)}
@@ -987,9 +1008,10 @@ const acts={
   dback(){trail.pop();story();$('d-close').focus({preventScroll:true})},dclose(){$('dlg').close()},
   tab(v){tab=v;render(1)},alltop(){allTop=!allTop;render(1)},
   mac(){S.view='mac';LIB=null;libErr='';prog='';render();readMac()},
+  face(v){clearInterval(faceT);facePick(+v)},
   whole(v){v=+v;whole=whole===v?null:v;start(v)},
   amlogin(){
-    const note=t=>{amNote=t;const e=$('am-msg');if(e){e.hidden=!t;e.style.fontWeight=800;e.textContent=t}};
+    const note=t=>{amNote=t;const e=$('am-msg');if(e){e.hidden=!t;e.textContent=t}};
     if(!M)return note(amNote||'Apple Music ещё загружается, нажми через пару секунд.');
     if(M.isAuthorized)return acts.mac();
     note(TOUCH?'Открываю вход Apple…':'Разреши доступ в окне Apple.');
@@ -1022,6 +1044,7 @@ const acts={
   ret(){const u=S.run;u.log=u.log.slice(0,u.mark);delete u.mark;replay();render()},
   copy(){const t=topOf(S.run).map((i,k)=>`${k+1}. ${S.songs[i].a} – ${S.songs[i].t}`).join('\n');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>say('Топ скопирован.'),()=>say('Браузер не дал скопировать. Выдели список вручную.'))}
 };
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-lang]');if(!a)return;e.preventDefault();save();try{localStorage.setItem('goat-lang',a.dataset.lang)}catch{}location.href=new URL(a.getAttribute('href'),location.href.split(/[?#]/)[0])});
 for(const x of[app,$('dlg'),$('shr')])x.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)acts[b.dataset.act](b.dataset.v,b);else if(e.target==x&&x!=app)x.close()});
 app.addEventListener('change',async e=>{
   if(e.target.closest('.pls'))macSum();
