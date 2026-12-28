@@ -27,7 +27,7 @@ jobs:
           SITE_ORIGIN: https://blik.design
         run: |
           mkdir site
-          cp -r index.html check site/
+          cp -r index.html icon.png check site/
           node scripts/token.mjs site/musickit.json
       - uses: actions/upload-pages-artifact@v3
         with:
