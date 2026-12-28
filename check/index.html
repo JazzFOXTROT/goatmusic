@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>GOAT: проверка Apple Music</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f9c9d3,#2b0f20);--ink:light-dark(#210d1c,#ffe6ec);--card:light-dark(#fff,#431b33)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:28px 16px 56px;display:grid;gap:20px}h1,p{margin:0}h1{line-height:1.1}
+button{font:inherit;font-weight:700;color:inherit;min-height:48px;border:0;border-radius:6px;padding:10px 18px;background:var(--card);cursor:pointer}
+button.main{background:#d9261f;color:#fff}button:disabled{opacity:.45}:focus-visible{outline:3px solid;outline-offset:3px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.pair{grid-template-columns:1fr}}
+.pair button{display:grid;gap:4px;text-align:left;padding:12px;align-content:start}.pair img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;background:#8885}
+.pair button.on{outline:4px solid #1d3fd6}small{font-weight:400}.row{display:flex;flex-wrap:wrap;gap:10px}
+pre{margin:0;padding:14px;background:var(--card);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}[hidden]{display:none!important}
+</style>
+<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" async></script>
+</head>
+<body>
+<main>
+<h1>Проверка Apple Music</h1>
+<p id="say" role="status">Загружаю…</p>
+<div class="row"><button id="in" class="main" disabled>Войти в Apple Music</button><button id="out" hidden>Выйти</button></div>
+<section id="play" hidden style="display:grid;gap:12px">
+<p>Нажми на одну песню, потом на другую. Каждая должна заиграть примерно с трети.</p>
+<div class="pair" id="pair"></div>
+<div class="row"><button id="next">Другая пара</button><button id="stop">Пауза</button></div>
+</section>
+<pre id="log" aria-label="Отчёт"></pre>
+<div class="row"><button id="copy">Скопировать отчёт</button></div>
+<p><small>Отчёт остаётся в этой вкладке. В нём число песен, скорость и ошибки, без названий песен.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('say').textContent=t,lines=[];
+const log=t=>{lines.push(t);$('log').textContent=lines.join('\n')};
+const err=e=>[e?.errorCode||e?.name,e?.description||e?.message||String(e)].filter(Boolean).join(': ');
+const sec=t=>((performance.now()-t)/1000).toFixed(1)+' с';
+let M,songs=[],turn=0;
+log('Браузер: '+navigator.userAgent);
+
+const kit=()=>new Promise((ok,no)=>{if(window.MusicKit)return ok();document.addEventListener('musickitloaded',()=>ok(),{once:true});setTimeout(()=>no(new Error('MusicKit не загрузился за 20 секунд')),20000)});
+async function boot(){
+  const {token,exp}=await fetch('../musickit.json',{cache:'no-store'}).then(r=>r.ok?r.json():{});
+  if(!token)return say('Ключ Apple Music ещё не подключён к сайту.');
+  log('Токен до: '+new Date(exp*1000).toISOString().slice(0,10));
+  await kit();M=await MusicKit.configure({developerToken:token,app:{name:'GOAT',build:'1'}})||MusicKit.getInstance();
+  log('MusicKit: '+(MusicKit.version||'?'));
+  if(M.isAuthorized)return read();
+  $('in').disabled=false;say('Нажми «Войти» и разреши доступ к своей музыке.');
+}
+// Все страницы списка: первая говорит, сколько всего, остальные идут по четыре сразу
+async function all(path){
+  const get=async o=>{for(let k=0;;k++)try{return(await M.api.music(path,{limit:100,offset:o})).data}catch(e){if(k>2)throw e;await new Promise(r=>setTimeout(r,800*2**k))}};
+  const one=await get(0),out=[...one.data||[]],n=one.meta?.total;
+  if(n==null){let d=one;while(d.next){d=await get(out.length);if(!d.data?.length)break;out.push(...d.data)}return out}
+  const offs=[];for(let o=100;o<n;o+=100)offs.push(o);const parts=[];
+  await Promise.all([0,1,2,3].map(async()=>{while(offs.length){const o=offs.shift();parts[o/100]=(await get(o)).data||[]}}));
+  return out.concat(...parts.filter(Boolean));
+}
+async function read(){
+  $('in').hidden=true;$('out').hidden=false;log('Вход: да');say('Читаю медиатеку…');
+  let t=performance.now();const lib=await all('/v1/me/library/songs');log(`Песен в медиатеке: ${lib.length}, ${sec(t)}`);
+  t=performance.now();const pls=await all('/v1/me/library/playlists');const seen=new Set(lib.map(s=>s.id));let extra=[],bad=0;
+  const q=[...pls];await Promise.all([0,1,2,3].map(async()=>{while(q.length){const p=q.shift();try{for(const s of await all(`/v1/me/library/playlists/${p.id}/tracks`))if(!seen.has(s.id)){seen.add(s.id);extra.push(s)}}catch{bad++}}}));
+  log(`Плейлистов: ${pls.length}, ещё песен только в них: ${extra.length}, не прочитались: ${bad}, ${sec(t)}`);
+  songs=[...lib,...extra].filter(s=>s.attributes&&!/video/.test(s.type));
+  const no=f=>songs.filter(s=>!f(s.attributes)).length;
+  log(`Без обложки: ${no(a=>a.artwork?.url)}, без жанра: ${no(a=>a.genreNames?.length)}, нельзя включить: ${no(a=>a.playParams)}`);
+  songs=songs.filter(s=>s.attributes.playParams);
+  if(songs.length<2)return say('Песен, которые можно включить, меньше двух.');
+  $('play').hidden=false;pair();say('Медиатека прочитана. Теперь проверь звук.');
+}
+const art=a=>(a.artwork?.url||'').replace('{w}',500).replace('{h}',500).replace('{f}','jpg');
+function pair(){
+  const i=Math.floor(Math.random()*songs.length),j=(i+1+Math.floor(Math.random()*(songs.length-1)))%songs.length;$('pair').replaceChildren();
+  for(const s of[songs[i],songs[j]]){
+    const a=s.attributes,b=document.createElement('button'),m=new Image(),t=document.createElement('span'),n=document.createElement('small');
+    m.alt='';if(art(a))m.src=art(a);t.textContent=a.name;n.textContent=a.artistName;b.append(m,t,n);b.onclick=()=>play(s,b);$('pair').append(b);
+  }
+}
+async function play(s,b){
+  const me=++turn,t=performance.now(),a=s.attributes,from=Math.floor((a.durationInMillis||0)/1000*.3);
+  document.querySelectorAll('#pair button').forEach(x=>x.classList.toggle('on',x==b));say('Включаю…');
+  try{
+    await M.setQueue({song:a.playParams.catalogId||a.playParams.id,startTime:from,startPlaying:true});
+    const t0=performance.now();let at=null;
+    while(performance.now()-t0<12000){ // звук пошёл, когда время песни сдвинулось
+      if(me!=turn)return;const c=M.currentPlaybackTime;if(M.isPlaying){if(at!=null&&c>at)break;at=c}
+      await new Promise(r=>setTimeout(r,100));
+    }
+    if(!M.isPlaying)throw new Error('звук не пошёл за 12 секунд');
+    const d=M.currentPlaybackDuration;log(`Песня: ${sec(t)}, с ${Math.round(M.currentPlaybackTime)}-й секунды (просили ${from}), ${d&&d<35?'только отрывок':'целиком'}`);say('Играет.');
+  }catch(e){if(me!=turn)return;log('Ошибка звука: '+err(e));say('Не заиграла. Причина в отчёте ниже.')}
+}
+const fail=e=>{log('Ошибка: '+err(e));say('Не получилось. Скопируй отчёт ниже и пришли мне.')};
+$('in').onclick=async()=>{say('Жду окно Apple…');try{const r=await M.authorize();if(!r&&!M.isAuthorized)throw new Error('вход не завершён');await read()}catch(e){fail(e)}};
+$('out').onclick=async()=>{try{await M.unauthorize()}finally{location.reload()}};
+$('next').onclick=()=>{turn++;M.pause();pair()};$('stop').onclick=()=>{turn++;M.pause();say('Пауза.')};
+$('copy').onclick=()=>navigator.clipboard.writeText(lines.join('\n')).then(()=>say('Отчёт скопирован.'),()=>say('Выдели отчёт вручную.'));
+boot().catch(fail);
+</script>
+</body>
+</html>
