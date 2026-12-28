@@ -38,10 +38,15 @@ const $=id=>document.getElementById(id),say=t=>$('say').textContent=t,lines=[];
 const log=t=>{lines.push(t);$('log').textContent=lines.join('\n')};
 const err=e=>[e?.errorCode||e?.name,e?.description||e?.message||String(e)].filter(Boolean).join(': ');
 const sec=t=>((performance.now()-t)/1000).toFixed(1)+' с';
-let M,songs=[],turn=0;
+let M,songs=[],turn=0;const back=location.hash.length>200;
 // Что происходит с окном входа. Сам пропуск пользователя в отчёт не попадает, только его длина.
 let t0=0,win=null;const at=()=>'  +'+((performance.now()-t0)/1000).toFixed(1)+' с ';
-const open0=window.open;window.open=function(...a){win=open0.apply(window,a);log(at()+(win?'окно Apple открылось':'браузер не дал открыть окно'));
+// На телефоне и планшете окно входа теряет связь с сайтом. Поэтому уходим к Apple в этой же вкладке:
+// после «Разрешить» она сама вернёт сюда, а MusicKit заберёт пропуск из адреса и сотрёт его оттуда.
+const touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1;
+const open0=window.open;window.open=function(...a){
+  if(touch&&String(a[0]).startsWith('https://authorize.music.apple.com/')){try{sessionStorage.setItem('goat-login',Date.now())}catch{}location.assign(a[0]);return window}
+  win=open0.apply(window,a);log(at()+(win?'окно Apple открылось':'браузер не дал открыть окно'));
   if(win){const w=win,k=setInterval(()=>{let c;try{c=w.closed}catch{c=true}if(c){clearInterval(k);log(at()+'окно закрылось')}},100)}return win};
 addEventListener('message',e=>{if(!/^https:\/\/([\w-]+\.)*apple\.com$/.test(e.origin))return;let d=e.data;try{if(typeof d=='string')d=JSON.parse(d)}catch{}
   const p=d?.params,first=Array.isArray(p)?p[0]:p?.userToken;log(at()+'ответ Apple: '+(d?.method||(d?.error?'ошибка '+(d.error.code??''):'без названия'))+(d?.method=='authorize'?', длина пропуска '+(typeof first=='string'?first.length:'нет'):''))});
@@ -55,6 +60,8 @@ async function boot(){
   log('Токен до: '+new Date(exp*1000).toISOString().slice(0,10));
   await kit();M=await MusicKit.configure({developerToken:token,app:{name:'GOAT',build:'1'}})||MusicKit.getInstance();
   log('MusicKit: '+(MusicKit.version||'?'));
+  let left=0;try{left=+sessionStorage.getItem('goat-login');sessionStorage.removeItem('goat-login')}catch{}
+  if(left)log(`Вернулся от Apple через ${Math.round((Date.now()-left)/1000)} с, пропуск в адресе: ${back?'есть':'нет'}, вход: ${M.isAuthorized?'да':'нет'}`);
   if(M.isAuthorized)return read();
   $('in').disabled=false;say('Нажми «Войти» и разреши доступ к своей музыке.');
 }
@@ -133,6 +140,7 @@ $('in').onclick=async()=>{say('Жду окно Apple…');t0=performance.now();l
 $('out').onclick=async()=>{try{await M.unauthorize()}finally{location.reload()}};
 $('next').onclick=()=>{turn++;M.pause();pair()};$('stop').onclick=()=>{turn++;clip.pause();M.pause();say('Пауза.')};
 $('copy').onclick=()=>navigator.clipboard.writeText(lines.join('\n')).then(()=>say('Отчёт скопирован.'),()=>say('Выдели отчёт вручную.'));
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 boot().catch(fail);
 </script>
 </body>
