@@ -91,6 +91,8 @@ button:disabled{opacity:.35;cursor:default}
 <style>
 .imp textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:8px;background:none;padding:14px;font-size:16px}
 .imp ul{margin:0;padding-left:20px;max-width:66ch}.imp li{margin-bottom:6px}
+/* Live Text в Safari распознаёт надписи на обложках и мешает нажимать, поэтому обложки не ловят ни выделение, ни курсор */
+.pic,.pic *,.song,.pick12,.cv{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.pic img,.pic svg{pointer-events:none;-webkit-user-drag:none}
 .pic{display:block;position:relative}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:4px}
 .pick12 .pic{margin-bottom:6px}.pick12 .pic svg{margin:0}.song .pic{transition:transform .15s}.song:hover .pic{transform:translateY(-4px)}.song:hover .pic svg{transform:none}
 .top{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
