@@ -262,10 +262,9 @@ function pickArt(list,s){ // точное название и артист; ал
   const b=flat(albumOf(s)),a=flat(s.a),rate=g=>({Album:3,EP:3,Single:2}[g['primary-type']]||0)-(g['secondary-types']?.length?2:0);
   return list.filter(g=>flat(clean(g.title))==b&&(g['artist-credit']||[]).some(c=>[c.name,c.artist?.name,...(c.artist?.aliases||[]).map(x=>x.name)].some(n=>n&&(flat(n)==a||a.startsWith(flat(n))&&flat(n).length>3)))).sort((x,y)=>rate(y)-rate(x))[0]?.id||0;
 }
-function findArt(ids,first,open){ // open: ищем и для песен Apple Music, эти обложки нужны картинкам «Поделиться»
-   // ставим альбомы в очередь, видимые сейчас – вперёд
+function findArt(ids,first){ // ставим альбомы в очередь, видимые сейчас – вперёд
   if(!wantArt||artFail>3)return;const seen=new Set(),q=[];
-  for(const i of ids){const x=S.songs[i],k=artKey(x);if(!k||x.id&&LOCAL||x.u&&!open||k in ART||seen.has(k))continue;seen.add(k);q.push([k,x])}
+  for(const i of ids){const x=S.songs[i],k=artKey(x);if(!k||x.id&&LOCAL||x.u||k in ART||seen.has(k))continue;seen.add(k);q.push([k,x])}
   if(!q.length)return;artQ=first?[...q,...artQ.filter(x=>!seen.has(x[0]))]:[...artQ,...q.filter(x=>!artQ.some(y=>y[0]==x[0]))];runArt();
 }
 async function runArt(){
@@ -851,7 +850,7 @@ function render(keep){
   app.innerHTML=views[S.view]();dress();clearInterval(faceT);if(S.view=='home')face();
   {const e=$('seam');if(e)requestAnimationFrame(()=>requestAnimationFrame(()=>e.style.transform=`scaleX(${e.dataset.p})`))}
   if(S.view=='mac'&&LIB)macSum();ui();
-  if(S.view=='run'){const u=S.run,m=!live?.s.done&&live?.s.value;findArt(u.phase=='screen'?u.ids.slice(u.page*12,u.page*12+24):u.phase=='done'?topOf(u):[m.a,m.b],1);if(u.phase=='done'&&S.src=='am')findArt(topOf(u),1,true);if(!keep||u.log.length<2)findArt(u.ids)}
+  if(S.view=='run'){const u=S.run,m=!live?.s.done&&live?.s.value;findArt(u.phase=='screen'?u.ids.slice(u.page*12,u.page*12+24):u.phase=='done'?topOf(u):[m.a,m.b],1);if(u.phase=='done'&&S.src=='am')openStart(topOf(u));if(!keep||u.log.length<2)findArt(u.ids)}
   if(S.view=='run'&&!keep){if(S.run.phase=='screen')preload(S.run.ids.slice((S.run.page+1)*12,(S.run.page+2)*12));else if(S.run.phase=='duel'&&S.run.ids.length<=128&&S.src!='am')preload(S.run.ids)}
   if(S.src=='am'&&S.view=='run'&&S.run.phase=='duel'){const m=live.s.value;warm([m.a,m.b]);setTimeout(()=>{if(live?.s.value!==m)return;const n=peek();if(n){preload([n.a,n.b],500);preload([n.a,n.b]);warm([n.a,n.b])}},500)}
   app.style.height=S.view=='run'&&S.run.phase=='duel'?'100%':'';
@@ -918,13 +917,46 @@ async function tile(s){
   if(s.u)try{const c=mainColor(await pics(artUrl(s,100))),mix=(v,w,q)=>v.map((x,j)=>x+(w[j]-x)*q),css=v=>`rgb(${v.map(Math.round)})`,far=lum(c)>.4?[22,8,18]:[255,255,255];own=[css(c),css(c.acc||mix(c,far,.35)),css(mix(c,far,.72))]}catch{}
   const m=await pics('data:image/svg+xml,'+encodeURIComponent(cover(s,own).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" ')));kept.set(k,m);return m;
 }
-async function openArt(ids,on){ // дождаться, пока каталог ответит про эти альбомы
-  const left=()=>ids.filter(i=>{const k=artKey(S.songs[i]);return k&&!(k in ART)}).length;findArt(ids,1,true);
-  for(let k=0,n;(n=left())&&artBusy&&artFail<4&&k<240;k++){if(on(n)===false)return;await new Promise(q=>setTimeout(q,250))}
+// Обложки для картинок из открытого каталога MusicBrainz. Он часто отвечает «занят», поэтому запросов мало, а повторов много.
+// Сначала ищем по альбому и названию, потом по другим именам артиста, потом по самой записи.
+const OPEN=mem('goat-open',{}),songAlbum=s=>s.b&&s.b.startsWith(s.a)?s.b.slice(s.a.length):'',openKey=s=>[s.a,clean(songAlbum(s)),s.t].map(flat).join('|');
+const bare=t=>clean(t).replace(/\s*[([{].*$/,'').trim()||t,leads=a=>[...new Set([a,a.split(/\s*(?:,|&|\/| x | feat\.? | \u0438 )\s*/i)[0]])].filter(Boolean);
+let openJob=null,openLast=0,openSkip=false;
+async function openFind(songs){ // songs: {k, t, a, b}
+  const e=t=>t.replace(/(["\\])/g,'\\$1'),until=performance.now()+180000,unsure=new Set(),who=new Map();let net=0;
+  const ask=async(kind,p)=>{for(;;){
+    await new Promise(q=>setTimeout(q,Math.max(0,1100-(performance.now()-openLast))));openLast=performance.now(); // каталог просит не чаще раза в секунду
+    if(openLast>until||net>8){p.forEach(([x])=>unsure.add(x.k));return null}
+    try{const x=await fetch(`https://musicbrainz.org/ws/2/${kind}/?fmt=json&limit=100&query=`+encodeURIComponent(p.map(x=>x[1]).join(' OR ')));if(x.ok)return await x.json();if(x.status!=503&&x.status!=429){p.forEach(([x])=>unsure.add(x.k));return null}}catch{net++}
+  }};
+  const packs=(l,max,f)=>{const out=[];let cur=[],n=0;for(const x of l){const z=f(x),w=encodeURIComponent(' OR '+z).length;if(cur.length&&(n+w>5200||cur.length>=max)){out.push(cur);cur=[];n=0}cur.push([x,z]);n+=w}if(cur.length)out.push(cur);return out};
+  const by=(credit,x)=>{const L=leads(x.a).map(flat);return(credit||[]).some(c=>[c.name,c.artist?.name,...(c.artist?.aliases||[]).map(y=>y.name)].some(n=>n&&L.includes(flat(n)))||x.id&&c.artist?.id==x.id)};
+  const rate=g=>({Album:3,EP:3,Single:2}[g['primary-type']]||0)-(g['secondary-types']?.length?3:0);
+  const keep=(x,l)=>{if(l.length)OPEN[x.k]=[...new Set(l.map(g=>g.id))].slice(0,3)},store=()=>{try{localStorage.setItem('goat-open',JSON.stringify(OPEN))}catch{}},miss=()=>songs.filter(x=>!OPEN[x.k]);
+  const byAlbum=async(l,artist)=>{for(const p of packs(l,24,x=>`(releasegroup:("${e(clean(x.b)||x.t)}" OR "${e(bare(x.t))}") AND ${artist(x)})`)){
+    const d=await ask('release-group',p);for(const [x] of p){const b=flat(clean(x.b)),t=flat(bare(x.t));
+      keep(x,(d?.['release-groups']||[]).filter(g=>by(g['artist-credit'],x)).map(g=>{const n=flat(clean(g.title));return[g,n&&n==b?10:n&&n==t?5:0]}).filter(y=>y[1]).sort((y,z)=>z[1]+rate(z[0])-y[1]-rate(y[0])).map(y=>y[0]))}store()}};
+  const names=x=>`artist:(${leads(x.a).map(a=>`"${e(a)}"`).join(' OR ')})`,main=x=>leads(x.a).at(-1);
+  await byAlbum(songs,names);
+  let L=miss();for(const p of packs([...new Map(L.map(x=>[flat(main(x)),{k:x.k,n:main(x)}])).values()],24,x=>`(artist:"${e(x.n)}" OR alias:"${e(x.n)}")`)){
+    const d=await ask('artist',p);for(const [x] of p){const g=(d?.artists||[]).find(y=>[y.name,...(y.aliases||[]).map(z=>z.name)].some(n=>flat(n)==flat(x.n)));if(g)who.set(flat(x.n),g.id)}}
+  L.forEach(x=>x.id=who.get(flat(main(x))));await byAlbum(L.filter(x=>x.id),x=>'arid:'+x.id);
+  for(const p of packs(miss(),5,x=>`(recording:"${e(bare(x.t))}" AND ${x.id?'arid:'+x.id:names(x)})`)){
+    const d=await ask('recording',p);for(const [x] of p){const g=[];for(const y of d?.recordings||[])if(by(y['artist-credit'],x)&&flat(bare(y.title))==flat(bare(x.t)))for(const z of y.releases||[])if(z['release-group'])g.push(z['release-group']);keep(x,g.sort((y,z)=>rate(z)-rate(y)))}store()}
+  for(const x of miss())if(!unsure.has(x.k))OPEN[x.k]=0;store();
+}
+function openStart(ids){
+  const need=()=>[...new Map(ids.map(i=>S.songs[i]).filter(s=>s?.am&&!(openKey(s) in OPEN)).map(s=>[openKey(s),{k:openKey(s),t:s.t,a:s.a,b:songAlbum(s)}])).values()];
+  const first=need();if(!first.length)return;
+  const job=(openJob||Promise.resolve()).then(()=>openFind(first.filter(x=>!(x.k in OPEN)))).catch(()=>{}).then(()=>{if(openJob==job)openJob=null});openJob=job;
+}
+async function openArt(ids,on){ // дождаться каталога; «Показать сейчас» прерывает ожидание, а поиск продолжается
+  const left=()=>ids.filter(i=>S.songs[i].am&&!(openKey(S.songs[i]) in OPEN)).length;openSkip=false;openStart(ids);
+  for(let n;(n=left())&&openJob&&!openSkip;){if(on(n)===false)return;await new Promise(q=>setTimeout(q,250))}
 }
 async function art(i,z=500){
   const s=S.songs[i];
-  if(s.am){const id=ART[artKey(s)],k=id+'/'+z;if(id){if(kept.has(k))return kept.get(k);try{const m=await pics(`https://coverartarchive.org/release-group/${id}/front-${z}`,15000);kept.set(k,m);return m}catch{}}return tile(s)}
+  if(s.am){for(const id of OPEN[openKey(s)]||[]){const k=id+'/'+z;if(kept.has(k))return kept.get(k);try{const m=await pics(`https://coverartarchive.org/release-group/${id}/front-${z}`,20000);kept.set(k,m);return m}catch{}}return tile(s)}
   const u=artUrl(s,z);if(kept.has(u))return kept.get(u);if(u)try{const m=await pics(u);if(z<500)kept.set(u,m);return m}catch{}
   return pics('data:image/svg+xml,'+encodeURIComponent(cover(s).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" ')));
 }
@@ -1011,9 +1043,9 @@ async function share(make,name,kind,ids){
   const D=$('shr'),me=++turn;if(shot)URL.revokeObjectURL(shot.url);shot=null;
   const bar=`<div class="top"><h2>Поделиться</h2><button id="h-close" class="rnd" data-act="hclose" aria-label="Закрыть"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>${kind?`<div class="tabs">${kinds(S.run).map(v=>`<button id="h-${v}" data-act="hkind" data-v="${v}" aria-pressed="${v==kind}">${KIND[v][0](S.run)}</button>`).join('')}</div>`:''}`;
   const note=(n,all)=>{if(me==turn&&$('hwait'))$('hwait').textContent=`Собираю обложки: ${n} из ${all}`};
-  D.innerHTML=`<div>${bar}<p id="hwait" role="status">Рисую картинку…</p></div>`;if(!D.open)D.showModal();
+  D.innerHTML=`<div>${bar}<p id="hwait" role="status">Рисую картинку…</p><button id="h-now" data-act="hnow" hidden>Показать сейчас</button></div>`;if(!D.open)D.showModal();
   try{
-    if(S.src=='am'&&ids)await openArt(ids,n=>{if(me!=turn||!D.open)return false;$('hwait').textContent='Ищу обложки в открытом каталоге, осталось: '+n});if(me!=turn)return;
+    if(S.src=='am'&&ids)await openArt(ids,n=>{if(me!=turn||!D.open)return false;$('hwait').textContent='Ищу обложки в открытом каталоге, осталось: '+n;$('h-now').hidden=false});if(me!=turn)return;$('h-now').hidden=true;
     const k=await make(note),blob=await new Promise(q=>k.toBlob(q,'image/jpeg',.92));if(me!=turn)return;if(!blob)throw 0;
     shot={file:new File([blob],name+'.jpg',{type:'image/jpeg'}),k,url:URL.createObjectURL(blob)};
     const can=navigator.canShare?.({files:[shot.file]}),web=location.protocol!='file:'&&!LOCAL&&self!=top;
@@ -1026,6 +1058,7 @@ const hsay=t=>{const m=$('hmsg');if(m)m.textContent=t};
 
 const acts={
   sharetop(){sharePage(tab=='stat'?'stat':kinds(S.run)[0])},hkind(v){sharePage(v)},sharesong(){const i=trail.at(-1),u=S.run;share(()=>songImage(u,i),'GOAT-song',null,[i,...games(u).filter(x=>x.win==i).slice(-3).map(x=>x.lose)])},
+  hnow(){openSkip=true},
   hclose(){turn++;$('shr').close()},
   hsend(){navigator.share({files:[shot.file]}).catch(e=>{if(e.name!='AbortError')hsay('Не получилось отправить. Скачай картинку и отправь сам.')})},
   hsave(){const a=document.createElement('a');a.href=shot.url;a.download=shot.file.name;document.body.append(a);a.click();a.remove();hsay('Картинка сохранена в загрузки.')},
