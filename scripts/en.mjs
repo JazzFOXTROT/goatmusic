@@ -69,6 +69,8 @@ const T = [
   ['Отметить все', 'Select all'], ['Снять все', 'Clear all'], ['Не прочитались: ', 'Couldn’t read: '],
   ["'Собрать медиатеку: '+", "'Build library: '+"], ['Собрать медиатеку', 'Build library'],
   // --- звук ---
+  ["'Ищу обложки в открытом каталоге, осталось: '+n", "'Looking for covers in an open catalogue, left: '+n"],
+  [' Обложки взяты из открытого каталога MusicBrainz, а где их там нет, остался узор.', ' Covers come from the open MusicBrainz catalogue. Where it has none, you see a pattern.'],
   ['Нажми ▶ ещё раз, и песня заиграет.', 'Press ▶ again and the song will play.'], ['Эту песню Apple Music сейчас не включает.', 'Apple Music can’t play this song right now.'],
   ['Песня не включилась. Нажми ещё раз.', 'The song didn’t start. Press again.'], ['Нажми на кнопку ▶, чтобы браузер разрешил звук.', 'Press ▶ so the browser allows sound.'],
   ['Отрывок не загрузился. Проверь интернет и нажми ещё раз.', 'The preview didn’t load. Check your internet and press again.'],
