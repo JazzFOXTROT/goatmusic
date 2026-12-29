@@ -51,6 +51,8 @@ const T = [
   ['Снег|Поезд|Радио|Письмо|Ключи|Окно|Лампа|Чайник|Море|Пыль|Трамвай|Голос|Шум|Кофе|Лестница|Карта|Танец|Берег|Эхо|Пальто', 'Snow|Train|Radio|Letter|Keys|Lights|Lamp|Kettle|Sea|Dust|Tram|Voice|Noise|Coffee|Stairs|Map|Dance|Shore|Echo|Coat'],
   ['в июле|до утра|без адреса|на крыше|после дождя|для двоих|из прошлого|по средам|под мостом|за углом|на повторе|в темноте|без сахара|у моря|на память', 'in July|Until Morning|Without an Address|on the Roof|After the Rain|for Two|from the Past|on Wednesdays|Under the Bridge|Around the Corner|on Repeat|in the Dark|Without Sugar|by the Sea|to Remember'],
   // --- вход и чтение ---
+  ['К моей медиатеке', 'Back to my library'],
+  ["Сохранено в этом браузере: ${songsN(my.songs.length)}${from?', '+from:''}. Загружать заново не нужно.", "Saved in this browser: ${songsN(my.songs.length)}${from?', '+from:''}. No need to load it again."],
   ['Не получилось загрузить Apple Music. Проверь интернет и блокировщик рекламы, потом обнови страницу.', 'Couldn’t load Apple Music. Check your internet and ad blocker, then refresh the page.'],
   ['Вход не завершился. Нужен Apple ID с подпиской Apple Music. В приватной вкладке Safari вход не сработает, открой обычную.', 'Sign-in didn’t finish. You need an Apple Account with an Apple Music subscription. It won’t work in a private Safari tab, so open a regular one.'],
   ['Соединяюсь с Apple Music…', 'Connecting to Apple Music…'], ['Сначала войди в Apple Music.', 'Sign in to Apple Music first.'],

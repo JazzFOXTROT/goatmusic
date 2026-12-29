@@ -608,11 +608,14 @@ function keepLib(){ // песни старой медиатеки нужны, п
   for(const l of S.src=='am'?[S.songs,lean(S.songs)]:[S.songs])try{localStorage.setItem(libKey(S.lib),JSON.stringify(l));return true}catch{}return false
 }
 const dropLibs=()=>{for(const k of Object.keys(localStorage))if(k.startsWith('goat-lib-')&&!S.hist.some(h=>libKey(h.lib)==k))localStorage.removeItem(k)};
+// Своя медиатека, к которой можно вернуться с главной. Пока открыто демо, она ждёт отдельно
+const mine=()=>S.src&&S.src!='demo'?S.songs.length?S:null:mem('goat-mine',null);
 function setLib(src,songs){
+  if(src=='demo'&&S.src&&S.src!='demo'&&S.songs.length)try{localStorage.setItem('goat-mine',JSON.stringify({src:S.src,lib:S.lib,songs:S.src=='am'?lean(S.songs):S.songs}))}catch{say('В браузере не хватает места.');return false}
   const now=S.run;shelve();
   if(!keepLib()){if(S.hist[0]?.run==now)S.hist.shift();S.run=now;say('В браузере не хватает места, чтобы сохранить прошлые турниры. Удали ненужные из списка «Мои турниры».');return false}
   const j=JSON.stringify(songs),same=src=='demo'?'demo':[...new Set(S.hist.map(h=>h.lib))].find(l=>l!='demo'&&localStorage.getItem(libKey(l))==j);
-  S={src,songs,view:'stats',scope:'all',run:null,lib:same||newId(),hist:S.hist};tones.clear();allArt=false;return true;
+  S={src,songs,view:'stats',scope:'all',run:null,lib:same||newId(),hist:S.hist};tones.clear();allArt=false;if(src!='demo')localStorage.removeItem('goat-mine');return true;
 }
 function openRun(k){
   const h=S.hist[k],songs=h.lib==S.lib?S.songs:h.src=='demo'?demo():mem(libKey(h.lib),null);
@@ -648,7 +651,13 @@ let seamWas=0;
 const seam=v=>{const from=v<seamWas?0:seamWas;seamWas=v;return`<div class="seam" role="progressbar" aria-valuenow="${Math.round(v*100)}" aria-label="Этап пройден"><i id="seam" data-p="${v}" style="transform:scaleX(${from})"></i></div>`};
 const of=(a,b)=>`${a}<span class="lg"> из </span><span class="sm">/</span>${b}`;
 const views={
-  home:()=>amNote?home.replace('role="status" hidden></p>',`role="status">${esc(amNote)}</p>`):home,
+  home(){
+    const my=mine();let h=amNote?home.replace('role="status" hidden></p>',`role="status">${esc(amNote)}</p>`):home;
+    if(!my)return h; // медиатека уже загружена: главная ведёт обратно к ней, остальное – чтобы взять другую
+    const from={am:'Apple Music',spotify:'Spotify'}[my.src];
+    return h.replace(/<button id="b-am" class="main" data-act="amlogin">([^<]*)<\/button>/,(_,t)=>`<button id="b-mine" class="main" data-act="mine">К моей медиатеке</button>${my.src=='am'?'':`<button id="b-am" data-act="amlogin">${t}</button>`}`)
+      .replace(/<p class="note">[^<]*<\/p>\n<\/div>\n<\/section>/,`<p class="note">Сохранено в этом браузере: ${songsN(my.songs.length)}${from?', '+from:''}. Загружать заново не нужно.</p>\n</div>\n</section>`);
+  },
   mac(){
     const u=S.run;
     if(WEB&&libErr)return`<div class="wrap">${NAV}<h1>Не получилось прочитать медиатеку</h1><p>${esc(libErr)}</p><div class="row"><button id="b-mac" class="main" data-act="mac">Попробовать снова</button><button id="b-out" data-act="amout">Выйти из Apple Music</button><button id="b-home" class="ghost" data-act="home">Назад</button></div></div>`;
@@ -1087,6 +1096,11 @@ const acts={
     if(+v<0){S.run=null;live=null}else S.hist.splice(+v,1);dropLibs();render(1)},
   toimport(){$('import').scrollIntoView({behavior:'smooth'});$('txt').focus({preventScroll:true})},
   parse(){load($('txt').value)},
+  mine(){
+    const m=mine();if(!m)return acts.home();
+    if(m!==S){shelve();S={src:m.src,songs:m.songs,view:'stats',scope:'all',run:null,lib:m.lib,hist:S.hist};live=null;tones.clear();allArt=false;localStorage.removeItem('goat-mine');if(S.src=='am'&&M)refill().then(heal)}
+    S.view='stats';render();
+  },
   home(){S.view='home';render()},stats(){S.view='stats';render()},cont(){S.view='run';render()},
   allart(){allArt=!allArt;render(1)},
   scope(v){S.scope=v;$('scope').value=v;document.querySelector('.modes').innerHTML=modes();save();$('modes').scrollIntoView({behavior:'smooth'})},
