@@ -180,7 +180,7 @@ dialog :focus-visible{outline-color:var(--f)}
 /* одна строка этапа, под ней на стыке линия прогресса */
 .bar2{padding:0 max(16px,3vw);background:#000000b3}.line{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;white-space:nowrap}.line h1{font-size:32px}.cnt{display:flex;gap:22px;font-size:16px;font-variant-numeric:tabular-nums;color:#ffffffb3}.cnt b{color:#fff;font-weight:600}.sm{display:none}
 .stick{position:sticky;top:0;z-index:2;margin:0 calc(-1*max(16px,4vw));background:#000}.stick .line{padding:0 max(16px,4vw)}
-.foot{display:flex;gap:0 32px;align-items:center;min-height:56px;position:relative}.foot button{color:#ffffffcc}.foot .sw{margin-left:auto}.foot button.ghost{color:#ffffffcc}
+.foot{display:flex;gap:0 32px;align-items:center;min-height:56px;position:relative}.foot button{color:#ffffffcc}.foot .sw{margin-left:auto}.foot button.ghost{color:#ffffffcc}.foot button{white-space:nowrap}#b-both{color:#fff}#b-both b{font-weight:800;margin-left:2px}
 .foot #msg{position:absolute;left:0;right:0;bottom:100%;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#000;padding:10px 16px;border-radius:8px 8px 0 0;font-size:15px}.foot #msg:empty{display:none}
 .song{border-radius:4px}.song:hover{text-decoration:none!important}.song svg{width:100%;height:auto;border-radius:4px}.pic svg{border-radius:4px}
 .duel::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff}
@@ -197,7 +197,7 @@ dialog :focus-visible{outline-color:var(--f)}
 @media(max-width:700px) and (orientation:portrait){
 .gate,.play{min-height:100svh}
 .line{min-height:44px;gap:10px}.line h1{font-size:24px}.cnt{gap:10px;font:600 14px/1 'Sofia Sans Condensed','Sofia Sans',sans-serif}.lg{display:none}.sm{display:inline}
-.foot{min-height:0;gap:0;padding:0 8px env(safe-area-inset-bottom)}.foot button{flex:1 1 0;text-align:center;font-size:15px;padding:4px 2px;min-height:44px}
+.foot{min-height:0;gap:0;padding:0 8px env(safe-area-inset-bottom)}.foot button{flex:1 1 auto;text-align:center;font-size:15px;padding:4px 2px;min-height:44px}.foot:has(#b-both) button{font-size:14px;letter-spacing:-.01em}.foot:has(#b-fin){flex-wrap:wrap}.foot:has(#b-fin) button{padding:4px 8px}
 .duel{grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr}
 .bg>div{inset:50% 0 0}.bg>div:first-child{inset:0 0 50%}
 .duel::before{top:50%;bottom:auto;left:0;width:100%;height:2px;margin:-1px 0 0}
@@ -512,7 +512,7 @@ const lg=n=>Math.ceil(Math.log2(n));
 const stage=k=>k==1?'Финал':k==2?'Полуфинал':k==4?'Четвертьфинал':'1/'+k+' финала';
 // Места после финала: кто дальше прошёл, тот выше. Если вылетели в одном раунде,
 // выше та песня, которую обыграла более сильная. Дополнительных матчей за места нет.
-const fell=(k,w)=>(k==1?'Финал, уступила ':k==2?'Полуфинал, уступила ':k==4?'Четвертьфинал, уступила ':'1/'+k+' финала, уступила ')+'«'+S.songs[w].t+'»';
+const fell=(k,w)=>((k=Math.floor(k))==1?'Финал, уступила ':k==2?'Полуфинал, уступила ':k==4?'Четвертьфинал, уступила ':'1/'+k+' финала, уступила ')+'«'+S.songs[w].t+'»';
 function places(champ,lost){ // lost: [раунд, проигравшая, победившая]
   const out=[champ],how=new Map(),pos=new Map([[champ,0]]);
   for(const k of[...new Set(lost.map(x=>x[0]))].sort((a,b)=>a-b))
@@ -533,6 +533,35 @@ function* knockout(ids,seed,mix){
     const c=yield{a,b,label:stage(q),q,n:++no,of:q==z/2?n-q:q,st:sts-Math.log2(q),sts,left:q==z/2?n:2*q};t[i]=c?b:a;lost.push([q,c?a:b,t[i]]);
   }
   return places(t[1],lost);
+}
+// Марафон с правом провести обе песни: на первых трёх этапах 3, 2 и 1 раз. В записи матчей это «2».
+// Лишние песни следующий этап разбирает дополнительными матчами в самом начале, туда попадают только те, кого не спасали.
+// Проведённые вместе не встречаются снова до 1/8 финала.
+const PASS=[3,2,1];
+function* marathon(ids,seed){
+  const n=ids.length,sts=lg(n),lost=[],saved=new Set(),foe=new Map(),foes=(a,b)=>foe.get(a)?.has(b);let cur=[...ids];
+  const apart=(l,q)=>{if(q>8)for(let i=0;i<l.length;i+=2)for(let k=1;foes(l[i],l[i+1])&&k<l.length/2;k++){const j=(i+2*k+1)%l.length;if(!foes(l[i],l[j])&&!foes(l[j-1],l[i+1]))[l[i+1],l[j]]=[l[j],l[i+1]]}return l};
+  for(let st=1,q=2**(sts-1);q>=1;st++,q/=2){
+    const left=cur.length,max=q>=8?PASS[st-1]||0:0;let used=0,no=0,rest=[],m=q,add=0;
+    if(st==1){m=n-q;rest=cur.slice(2*m);cur=cur.slice(0,2*m)}
+    else{
+      cur=deal(cur,seed,q);add=left-2*q;
+      if(add){
+        const out=new Set([...cur.filter(i=>!saved.has(i)),...cur.filter(i=>saved.has(i))].slice(0,2*add)),play=[...out],won=[];
+        for(let i=0;i<play.length;i+=2){const [a,b]=[play[i],play[i+1]],c=yield{a,b,label:stage(q),q,n:++no,of:q+add,st,sts,left,add,extra:true,both:0,max};won.push(c?b:a);lost.push([q+.5,c?a:b,c?b:a])}
+        cur=deal([...cur.filter(i=>!out.has(i)),...won],seed+1,q);
+      }
+      apart(cur,q);
+    }
+    const next=[];
+    for(let i=0;i<2*m;i+=2){
+      const [a,b]=[cur[i],cur[i+1]],c=yield{a,b,label:stage(q),q,n:++no,of:m+add,st,sts,left,add,both:max-used,max};
+      if(c==2&&used<max){used++;next.push(a,b);for(const [x,y] of[[a,b],[b,a]]){saved.add(x);if(!foe.has(x))foe.set(x,new Set());foe.get(x).add(y)}}
+      else{next.push(c?b:a);lost.push([q,c?a:b,c?b:a])}
+    }
+    cur=[...next,...rest];
+  }
+  return places(cur[0],lost);
 }
 const SEED=[1,16,8,9,4,13,5,12,2,15,7,10,3,14,6,11];
 function* league(ids,r,seed,mix){
@@ -555,10 +584,10 @@ function* league(ids,r,seed,mix){
   for(const i of rank.slice(m)){out.how.set(i,'Побед до финала: '+sc.get(i)+' из '+R);out.push(i)}
   return out;
 }
-const engine=(u,mix=u.mix)=>u.mode=='full'?league(u.ids,rng(u.seed),u.seed,mix):knockout(u.ids,u.seed,mix);
+const engine=(u,mix=u.mix)=>u.mode=='full'?league(u.ids,rng(u.seed),u.seed,mix):u.pass?marathon(u.ids,u.seed):knockout(u.ids,u.seed,mix);
 const koN=n=>n-1;
 const lgN=n=>Math.min(7,lg(n))*(n>>1)+Math.min(16,2**Math.floor(Math.log2(n)))-1;
-const total=u=>u.mode=='full'?lgN(u.ids.length):koN(u.ids.length);
+const total=u=>u.mode=='full'?lgN(u.ids.length):koN(u.ids.length)+(u.pass?u.log.split('2').length-1:0);
 
 /* ---------- состояние ---------- */
 const KEY='goat-v1';let S={src:null,songs:[],view:'home',scope:'all',run:null},live=null,busy=false,allArt=false;
@@ -636,6 +665,7 @@ function begin(mode){
   shelve();
   const seed=Math.random()*2**31|0,r=rng(seed),p=shuffle(pool(),r);S.run={v:2,at:Date.now(),scope:S.scope,mode,seed,log:'',phase:'duel',ids:p};
   if(mode=='quick')S.run.ids=p.slice(0,32);
+  if(mode=='all')Object.assign(S.run,{pass:1,mix:1e9});
   if(mode=='full'&&p.length>128)Object.assign(S.run,{phase:'screen',page:0,picks:[],pass:1,ids:shuffle(thin(p,r).ids,r)});
   else replay();
   S.view='run';render();
@@ -686,7 +716,7 @@ function modes(){
   const card=(id,h,d,m)=>`<button class="mode" id="b-${id}" data-act="begin" data-v="${id}"><b>${h}</b><span><strong>${m}</strong>${d}</span></button>`;
   return card('quick','Быстрый',`${songsN(q)}${n>32?' наугад':''}, на вылет. Проиграла – выбыла, финал последний. Места остальных зависят от того, как далеко они прошли. Итог: топ-${Math.min(10,q)}.`,`${matchN(koN(q))}, ${mins(koN(q)*5)}`)
   +card('full','Полный',(scr?`Сначала отметишь достойных по обложкам: ${pl(scr,'экран','экрана','экранов')}. До 128 песен сыграют 7 раундов и финал.${th.lim?` Из-за размера медиатеки берём до ${songsN(th.lim)} на артиста.`:''}`:'Все песни играют несколько раундов с соперниками своего уровня, лучшие выходят в финал.')+` Итог: топ-${Math.min(100,f)}.`,`${scr?'до '+lgN(f)+' матчей':matchN(lgN(f))}, ${mins(lgN(f)*5+scr*8)}`)
-  +(n>32?card('all','Марафон',`Все ${songsN(n)} играют один на один, без отбора. Проиграла – выбыла, финал последний. Итог: топ-${Math.min(100,n)}. Прогресс сохраняется.`,`${matchN(koN(n))}, ${mins(koN(n)*5)}`):'');
+  +(n>32?card('all','Марафон',`Все ${songsN(n)} играют один на один, без отбора. Проиграла – выбыла. Но на первых трёх этапах можно провести дальше обе песни из матча: 3, 2 и 1 раз. Итог: топ-${Math.min(100,n)}. Прогресс сохраняется.`,`${matchN(koN(n))}, ${mins(koN(n)*5)}`):'');
 }
 function screen(u){
   const P=Math.ceil(u.ids.length/12),ids=u.ids.slice(u.page*12,u.page*12+12);
@@ -705,19 +735,19 @@ function outside(x,c){
 const gate=()=>{const u=S.run,v=live?.s.value;return S.view=='run'&&u?.phase=='duel'&&!!u.log&&v.n==1&&u.seen!==u.log.length};
 let gateAt=0;
 function next(u){
-  const v=live.s.value,G=games(u),was=G.at(-1).label,up=G.filter(x=>x.label==was).slice(-6).map(x=>x.win);gateAt=performance.now();
+  const v=live.s.value,G=games(u),was=G.at(-1).label,up=G.filter(x=>x.label==was).flatMap(x=>x.both||[x.win]).slice(-6);gateAt=performance.now();
   return`<div class="gate"><div class="gin"><p class="was"><s>${was}</s></p>
   <h1 id="g-h"><small>${v.q==1?'Последний матч':`Этап ${v.st} из ${v.sts}`}</small>${v.label}</h1>
   <p class="gf">${v.q?'Осталось '+songsN(v.left):'Играют '+songsN(v.left)}, ${matchN(v.of)}</p>
-  ${v.q==1?'':`<div class="ups" aria-hidden="true">${up.map(i=>pic(S.songs[i])).join('')}</div><p class="gs">${v.q&&v.q>=u.mix?'Пары этого этапа остались прежними.':'Песни перемешаны, пары новые.'}</p>`}
+  ${v.q==1?'':`<div class="ups" aria-hidden="true">${up.map(i=>pic(S.songs[i])).join('')}</div><p class="gs">${v.q&&v.q>=u.mix?'Пары этого этапа остались прежними.':'Песни перемешаны, пары новые.'}${v.add?` Сначала дополнительные матчи: ${v.add}, потому что раньше ты провёл дальше обе песни.`:''}${v.max?` Обе песни из матча можно провести дальше: ${pl(v.max,'раз','раза','раз')}.`:''}</p>`}
   <div class="row"><button id="b-go" class="main" data-act="stagego">${v.q==1?'К финалу':'Начать этап'}</button><button id="b-undo" class="ghost" data-act="undo">Отменить последний выбор</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div></div></div>`;
 }
 function duel(u){
   if(gate())return next(u);
   const m=live.s.value,T=total(u),side=(i,c)=>`<div class="side" data-i="${i}"><button class="song" id="s${c}" data-act="win" data-v="${c}" aria-label="Выбрать: ${line(S.songs[i])}">${pic(S.songs[i],500)}<b>${esc(S.songs[i].t)}</b><span>${esc(S.songs[i].a)}</span></button>${canPlay(S.songs[i])?`<div class="tl${S.songs[i].am&&S.songs[i].p&&S.songs[i].f?' am':''}"><button class="ear" id="e${c}" data-act="ear" data-v="${i}"></button><input type="range" id="r${c}" data-i="${i}" min="0" max="1" step="0.1" aria-label="Момент песни">${S.songs[i].am&&S.songs[i].p&&S.songs[i].f?`<button class="whole" id="w${c}" data-act="whole" data-v="${i}" aria-pressed="false">Вся песня</button>`:''}<small><span id="t${c}"></span><span id="d${c}"></span></small></div>`:outside(S.songs[i],c)}</div>`;
-  return`<div class="play"><div class="bar2 line"><h1>${m.label}</h1><span class="cnt"><b>Матч ${of(m.n,m.of)}</b><span>Этап ${of(m.st,m.sts)}</span><span>Всего ${of(u.log.length,T)}</span></span></div>${seam((m.n-1)/m.of)}
+  return`<div class="play"><div class="bar2 line"><h1>${m.label}</h1><span class="cnt"><b>${m.extra?'Доп. матч '+of(m.n,m.add):'Матч '+of(m.n,m.of)}</b><span>Этап ${of(m.st,m.sts)}</span><span>Всего ${of(u.log.length,T)}</span></span></div>${seam((m.n-1)/m.of)}
   <div class="duel"><div class="bg">${[m.a,m.b].map((i,c)=>`<div id="bg${c}"><div class="blur">${pic(S.songs[i])}</div></div>`).join('')}</div>${side(m.a,0)}${side(m.b,1)}<div class="or">или</div></div>
-  <div class="bar2 foot"><button id="b-undo" data-act="undo"${u.log?'':' disabled'}>Отменить</button><button id="b-coin" data-act="coin">Монетка</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-fin" class="ghost" data-act="auto">Доиграть за меня</button>`:''}${S.src=='demo'||LOCAL||S.src=='am'?`<label class="sw" for="auto"><input type="checkbox" id="auto"${auto?' checked':''}>Играть при наведении</label>`:''}<p id="msg" role="status"></p></div></div>`;
+  <div class="bar2 foot"><button id="b-undo" data-act="undo"${u.log?'':' disabled'}>Отменить</button><button id="b-coin" data-act="coin">Монетка</button>${m.max&&!m.extra?`<button id="b-both" data-act="both"${m.both?'':' disabled'} aria-label="Провести дальше обе песни, осталось: ${m.both}">Обе дальше <b>${m.both}</b></button>`:''}<button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-fin" class="ghost" data-act="auto">Доиграть за меня</button>`:''}${S.src=='demo'||LOCAL||S.src=='am'?`<label class="sw" for="auto"><input type="checkbox" id="auto"${auto?' checked':''}>Играть при наведении</label>`:''}<p id="msg" role="status"></p></div></div>`;
 }
 const topOf=u=>Object.assign(live.s.value.slice(0,u.mode=='quick'?10:100),{how:live.s.value.how});
 let tab='top';
@@ -726,7 +756,7 @@ let gKey='',gAll=[];
 function games(u){
   const k=u.seed+u.mode+u.log;if(k==gKey)return gAll;gKey=k;gAll=[];
   const g=engine(u);let x=g.next();
-  for(const c of u.log){if(x.done)break;const {a,b,label}=x.value;gAll.push({label,win:+c?b:a,lose:+c?a:b});x=g.next(+c)}
+  for(const c of u.log){if(x.done)break;const {a,b,label}=x.value;gAll.push(c=='2'?{label,win:-1,lose:-1,both:[a,b]}:{label,win:+c?b:a,lose:+c?a:b});x=g.next(+c)}
   return gAll;
 }
 const canPlay=s=>S.src=='demo'||LOCAL&&s.id||!!s.am&&!!(s.p||s.f);
@@ -741,7 +771,7 @@ function fate(i){ // [место, пояснение, можно ли откры
   if(u.phase=='screen')return[0,u.picks.includes(i)?'Отмечена на отборе':k<0?'В этом турнире не играет':k<u.page*12?'Не отмечена на отборе':'Отбор ещё не дошёл до неё'];
   if(k<0)return[0,u.phase=='done'?'В этом турнире не играла':'В этом турнире не играет'];
   if(u.phase=='done'){const n=live.s.value.indexOf(i)+1;return[n,n==1?'Победитель':live.s.value.how.get(i),1]}
-  const G=games(u).filter(x=>x.win==i||x.lose==i),out=G.find(x=>x.lose==i&&!x.label.startsWith('Раунд')),W=G.filter(x=>x.win==i).length;
+  const G=games(u).filter(x=>x.win==i||x.lose==i||x.both?.includes(i)),out=G.find(x=>x.lose==i&&!x.label.startsWith('Раунд')),W=G.filter(x=>x.win==i).length;
   if(out)return[0,`Выбыла: ${out.label}, уступила «${S.songs[out.win].t}»`,1];
   if(!G.length)return[0,'В турнире, ещё не играла',1];
   return[0,u.mode=='full'?`Побед: ${W}, поражений: ${G.length-W}`:'Ещё в игре, побед: '+W,1];
@@ -796,14 +826,14 @@ function paint(i){
 }
 const placeOf=(n,T,all)=>n+'-е место'+(n>T?' из '+all:'');
 function story(){
-  const i=trail.at(-1),u=S.run,s=S.songs[i],G=games(u).filter(x=>x.win==i||x.lose==i),W=G.filter(x=>x.win==i).length,done=u.phase=='done',all=done?live.s.value:[],T=done?topOf(u).length:0,place=all.indexOf(i)+1;
+  const i=trail.at(-1),u=S.run,s=S.songs[i],G=games(u).filter(x=>x.win==i||x.lose==i||x.both?.includes(i)),W=G.filter(x=>x.win==i).length,L=G.filter(x=>x.lose==i).length,done=u.phase=='done',all=done?live.s.value:[],T=done?topOf(u).length:0,place=all.indexOf(i)+1;
   const free=!done?(G.some(x=>x.lose==i&&!x.label.startsWith('Раунд'))?'Точное место станет известно после финала.':G.length?'':'Песня в турнире, её матч ещё впереди.'):u.mode=='full'?G.filter(x=>x.label.startsWith('Раунд')).length<Math.min(7,lg(u.ids.length))&&'В одном раунде соперника не досталось, засчитана победа.':G[0].label!=stage(2**lg(u.ids.length)/2)&&'Первый раунд прошла без соперника: песен не хватило на полную сетку.';
   $('dlg').innerHTML=`<div class="dlg"><div class="art">${pic(s,500)}</div><div class="dbar">${trail.length>1?'<button id="d-back" class="rnd" data-act="dback" aria-label="Назад"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>':'<span></span>'}<div class="row">${done?'<button id="d-share" class="rnd" data-act="sharesong" aria-label="Поделиться"><svg viewBox="0 0 20 20"><path d="M10 12V3M6 6l4-4 4 4M4 10v7h12v-7"/></svg></button>':''}<button id="d-close" class="rnd" data-act="dclose" aria-label="Закрыть"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div></div>
   <header class="dhead"><h2>${esc(s.t)}</h2><p>${esc(s.a)}</p>${canPlay(s)?`<button class="cv" data-act="snip" data-v="${i}"><span class="ic"></span></button>`:''}</header>
-  <div class="facts"><span>${done?placeOf(place,T,all.length):G.some(x=>x.lose==i&&!x.label.startsWith('Раунд'))?'Выбыла':'В игре'}</span><span>${W?'Побед: '+W:'Без побед'}</span>${G.length>W?`<span>Поражений: ${G.length-W}</span>`:''}</div>
+  <div class="facts"><span>${done?placeOf(place,T,all.length):G.some(x=>x.lose==i&&!x.label.startsWith('Раунд'))?'Выбыла':'В игре'}</span><span>${W?'Побед: '+W:'Без побед'}</span>${L?`<span>Поражений: ${L}</span>`:''}</div>
   <p id="dmsg" role="status"></p>
-  <ol class="list">${G.slice().reverse().map(x=>{const w=x.win==i,o=w?x.lose:x.win,q=all.indexOf(o)+1;return`<li>${cv(o)}${go(o,`<small class="why">${x.label}${!done?'':q<=T?', в топе '+q+'-я':', место: '+q}</small>`)}<span class="res${w?'':' l'}">${w?'Обыграла':'Уступила'}</span></li>`}).join('')}</ol>${free?`<p class="note">${free}</p>`:''}</div>`;
-  paint(i);findArt([i,...G.map(x=>x.win==i?x.lose:x.win)],1);
+  <ol class="list">${G.slice().reverse().map(x=>{const w=x.win==i,o=x.both?x.both.find(y=>y!=i):w?x.lose:x.win,q=all.indexOf(o)+1;return`<li>${cv(o)}${go(o,`<small class="why">${x.label}${!done?'':q<=T?', в топе '+q+'-я':', место: '+q}</small>`)}<span class="res${w||x.both?'':' l'}">${x.both?'Обе дальше':w?'Обыграла':'Уступила'}</span></li>`}).join('')}</ol>${free?`<p class="note">${free}</p>`:''}</div>`;
+  paint(i);findArt([i,...G.flatMap(x=>x.both||[x.win,x.lose])],1);
   $('dlg').scrollTop=0;ui();
 }
 const album=x=>S.src!='demo'&&x.b&&x.b.startsWith(x.a)?x.b.slice(x.a.length).replace(/ - (Single|EP)$/,''):'';
@@ -916,7 +946,7 @@ function choose(c){
   if(busy||gate())return;busy=true;hush();
   const go=()=>{busy=false;S.run.log+=c;live.s=live.g.next(c);if(live.s.done)S.run.phase='done';render(!live.s.done);if(gate()){scrollTo(0,0);$('b-go').focus({preventScroll:true})}};
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return go();
-  $('s'+c).classList.add('win');$('s'+(1-c)).classList.add('lose');setTimeout(go,230);
+  if(c==2)for(const x of['s0','s1'])$(x).classList.add('win');else{$('s'+c).classList.add('win');$('s'+(1-c)).classList.add('lose')}setTimeout(go,c==2?320:230);
 }
 /* ---------- поделиться: картинка рисуется прямо в браузере ---------- */
 const pics=(src,t=8000)=>new Promise((ok,no)=>{const m=new Image();m.crossOrigin='anonymous';setTimeout(no,t);m.onload=()=>ok(m);m.onerror=no;m.src=src});
@@ -1105,6 +1135,7 @@ const acts={
   allart(){allArt=!allArt;render(1)},
   scope(v){S.scope=v;$('scope').value=v;document.querySelector('.modes').innerHTML=modes();save();$('modes').scrollIntoView({behavior:'smooth'})},
   begin,
+  both(){if(!live.s.done&&live.s.value.both)choose(2)},
   stagego(){S.run.seen=S.run.log.length;render()},
   tick(v,el){const p=S.run.picks,i=p.indexOf(+v);i<0?p.push(+v):p.splice(i,1);el.setAttribute('aria-pressed',i<0);$('cnt').textContent=p.length;save()},
   pback(){S.run.page--;render()},
@@ -1137,7 +1168,7 @@ app.addEventListener('change',async e=>{
 });
 app.addEventListener('input',e=>{if(e.target.id=='txt')try{sessionStorage.setItem('goat-draft',e.target.value)}catch{}});
 app.addEventListener('paste',e=>{const x=e.clipboardData?.getData('text/plain')||'';if(e.target.id=='txt'&&x.length>8000){e.preventDefault();load(x)}}); // длинный список textarea вставляет слишком медленно
-document.addEventListener('keydown',e=>{if(S.view!='run'||S.run.phase!='duel'||e.repeat||e.target.matches?.('.tl input'))return;if(gate()){if(e.key=='Backspace')acts.undo();else if(e.key.startsWith('Arrow')){if(performance.now()-gateAt>900)acts.stagego()}else return;return e.preventDefault()}if(e.key=='ArrowLeft')choose(0);else if(e.key=='ArrowRight')choose(1);else if(e.key=='Backspace'&&S.run.log)acts.undo();else return;e.preventDefault()});
+document.addEventListener('keydown',e=>{if(S.view!='run'||S.run.phase!='duel'||e.repeat||e.target.matches?.('.tl input'))return;if(gate()){if(e.key=='Backspace')acts.undo();else if(e.key.startsWith('Arrow')){if(performance.now()-gateAt>900)acts.stagego()}else return;return e.preventDefault()}if(e.key=='ArrowLeft')choose(0);else if(e.key=='ArrowRight')choose(1);else if(e.key=='ArrowDown'&&live.s.value.both)choose(2);else if(e.key=='Backspace'&&S.run.log)acts.undo();else return;e.preventDefault()});
 if(S.run&&S.run.phase!='screen')replay();if(S.view=='mac'&&!LOCAL)S.view='home';render();if(S.view=='mac')readMac();
 }
 </script>
