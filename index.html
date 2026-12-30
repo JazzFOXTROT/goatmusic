@@ -535,15 +535,17 @@ function* knockout(ids,seed,mix){
   }
   return places(t[1],lost);
 }
-// Марафон с правом провести обе песни: на каждом из первых трёх этапов дважды (u.pass=2). Начатые раньше доигрывают по схеме 3, 2, 1 (u.pass=1). В записи матчей это «2».
+// Марафон с решафлом (u.pass=3): на каждом из первых трёх этапов дважды можно разбить пару. Левая песня сразу играет с другой, правая встаёт на место этой другой в одном из следующих матчей этапа.
+// Матчей и песен столько же. В записи это «2», матчем не считается. Разбитая пара не встречается снова до 1/8 финала.
+// Старые варианты, в которых дальше шли обе песни: на каждом из первых трёх этапов дважды (u.pass=2). Начатые раньше доигрывают по схеме 3, 2, 1 (u.pass=1). В записи матчей это «2».
 // Лишние песни следующий этап разбирает дополнительными матчами в самом начале, туда попадают только те, кого не спасали.
 // Проведённые вместе не встречаются снова до 1/8 финала.
-const PASS={1:[3,2,1],2:[2,2,2]};
-function* marathon(ids,seed,plan){
-  const n=ids.length,sts=lg(n),lost=[],saved=new Set(),foe=new Map(),foes=(a,b)=>foe.get(a)?.has(b);let cur=[...ids];
+const PASS={1:[3,2,1],2:[2,2,2],3:[2,2,2]};
+function* marathon(ids,seed,plan,swap){
+  const n=ids.length,sts=lg(n),lost=[],saved=new Set(),foe=new Map(),part=(a,b)=>{for(const [x,y] of[[a,b],[b,a]]){saved.add(x);if(!foe.has(x))foe.set(x,new Set());foe.get(x).add(y)}},foes=(a,b)=>foe.get(a)?.has(b);let cur=[...ids];
   const apart=(l,q)=>{if(q>8)for(let i=0;i<l.length;i+=2)for(let k=1;foes(l[i],l[i+1])&&k<l.length/2;k++){const j=(i+2*k+1)%l.length;if(!foes(l[i],l[j])&&!foes(l[j-1],l[i+1]))[l[i+1],l[j]]=[l[j],l[i+1]]}return l};
   for(let st=1,q=2**(sts-1);q>=1;st++,q/=2){
-    const left=cur.length,max=q>=8?plan[st-1]||0:0;let used=0,no=0,rest=[],m=q,add=0;
+    const left=cur.length,max=q>=8?plan[st-1]||0:0;let used=0,no=0,re=0,rest=[],m=q,add=0;
     if(st==1){m=n-q;rest=cur.slice(2*m);cur=cur.slice(0,2*m)}
     else{
       cur=deal(cur,seed,q);add=left-2*q;
@@ -556,8 +558,13 @@ function* marathon(ids,seed,plan){
     }
     const next=[];
     for(let i=0;i<2*m;i+=2){
-      const [a,b]=[cur[i],cur[i+1]],c=yield{a,b,label:stage(q),q,n:++no,of:m+add,st,sts,left,add,both:max-used,max};
-      if(c==2&&used<max){used++;next.push(a,b);for(const [x,y] of[[a,b],[b,a]]){saved.add(x);if(!foe.has(x))foe.set(x,new Set());foe.get(x).add(y)}}
+      const [a,b]=[cur[i],cur[i+1]],more=!swap||i+2<2*m,c=yield{a,b,label:stage(q),q,n:++no,of:m+add,st,sts,left,add,both:more?max-used:0,max,swap,keep:max-used,re};re=0;
+      if(c==2&&used<max&&more){
+        used++;part(a,b);if(!swap){next.push(a,b);continue}
+        const l=[];for(let j=i+2;j<2*m;j++)l.push(j);
+        const mix=shuffle(l,rng(seed^(q*104729+used))),j=mix.find(j=>!foes(a,cur[j])&&!foes(b,cur[j^1]))??mix[0];
+        [cur[i+1],cur[j]]=[cur[j],b];re=1;no--;i-=2;
+      }
       else{next.push(c?b:a);lost.push([q,c?a:b,c?b:a])}
     }
     cur=[...next,...rest];
@@ -585,10 +592,11 @@ function* league(ids,r,seed,mix){
   for(const i of rank.slice(m)){out.how.set(i,'Побед до финала: '+sc.get(i)+' из '+R);out.push(i)}
   return out;
 }
-const engine=(u,mix=u.mix)=>u.mode=='full'?league(u.ids,rng(u.seed),u.seed,mix):u.pass?marathon(u.ids,u.seed,PASS[u.pass]):knockout(u.ids,u.seed,mix);
+const resh=u=>u.mode=='all'&&u.pass==3,played=(u,l=u.log)=>resh(u)?l.replaceAll('2','').length:l.length; // решафл не матч
+const engine=(u,mix=u.mix)=>u.mode=='full'?league(u.ids,rng(u.seed),u.seed,mix):u.pass?marathon(u.ids,u.seed,PASS[u.pass],resh(u)):knockout(u.ids,u.seed,mix);
 const koN=n=>n-1;
 const lgN=n=>Math.min(7,lg(n))*(n>>1)+Math.min(16,2**Math.floor(Math.log2(n)))-1;
-const total=u=>u.mode=='full'?lgN(u.ids.length):koN(u.ids.length)+(u.pass?u.log.split('2').length-1:0);
+const total=u=>u.mode=='full'?lgN(u.ids.length):koN(u.ids.length)+(u.pass&&!resh(u)?u.log.split('2').length-1:0);
 
 /* ---------- состояние ---------- */
 const KEY='goat-v1';let S={src:null,songs:[],view:'home',scope:'all',run:null},live=null,busy=false,allArt=false;
@@ -619,6 +627,7 @@ function replay(){
     else{u.log=u.log.slice(0,n-1);if(u.mark>=n-1)delete u.mark}
     u.v=2;
   }
+  if(u.mode=='all'&&u.pass<3&&!u.log.includes('2'))u.pass=3; // «Обе дальше» не нажимали: пары те же, можно перейти на решафл
   const run=mix=>{const g=engine(u,mix);let s=g.next();for(const c of u.log)s=g.next(+c);return{g,s}};
   if(u.mix==null){ // турнир начат до перемешивания: сыгранное и текущий этап не трогаем, мешаем со следующего
     const {s}=run(0),v=s.value;u.mix=s.done?0:!v.q?1e9:v.n==1?2*v.q:v.q;
@@ -631,7 +640,7 @@ S.hist??=[];S.lib??=S.src=='demo'?'demo':newId();
 const scopeOf=u=>u.scope??(u.ids.length>=S.songs.length?'all':S.scope);
 function shelve(){ // текущий турнир уходит в историю, если в нём что-то сыграно
   const u=S.run;S.run=null;live=null;
-  if(u&&(u.log||u.phase=='done'||u.picks?.length||u.page||u.pass>1))S.hist.unshift({lib:S.lib,src:S.src,scope:scopeOf(u),run:u});
+  if(u&&(u.log||u.phase=='done'||u.picks?.length||u.page||u.mode=='full'&&u.pass>1))S.hist.unshift({lib:S.lib,src:S.src,scope:scopeOf(u),run:u});
 }
 function keepLib(){ // песни старой медиатеки нужны, пока на неё ссылается история
   if(S.src=='demo'||!S.hist.some(h=>h.lib==S.lib))return true;
@@ -659,14 +668,14 @@ function runs(){ // список для экрана медиатеки
   const all=[...(S.run?[{run:S.run,lib:S.lib,scope:scopeOf(S.run),k:-1}]:[]),...S.hist.map((h,k)=>({...h,k}))];if(!all.length)return'';
   return`<section class="st" id="runs"><h2>Мои турниры</h2><ol class="runs">${all.map(({run:u,lib,scope,k})=>{
     const d=u.end||u.at,done=u.phase=='done',w=done&&u.win;
-    return`<li>${w?`<span class="cv">${pic(w)}</span>`:'<span class="cv wait"></span>'}<div><strong>${w?esc(w.t):done?'Топ готов':'Ещё идёт'}</strong><small>${w?esc(w.a)+'. ':''}${MODE[u.mode]}, ${scope=='all'?'вся медиатека':esc(scope.slice(2))}, ${done?songsN(u.ids.length):u.phase=='screen'?'отбор':'сыграно: '+matchN(u.log.length)}</small><small class="why">${d?new Date(d).toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'}):'Дата не записана'}${lib!=S.lib?', другая медиатека':''}</small></div>
+    return`<li>${w?`<span class="cv">${pic(w)}</span>`:'<span class="cv wait"></span>'}<div><strong>${w?esc(w.t):done?'Топ готов':'Ещё идёт'}</strong><small>${w?esc(w.a)+'. ':''}${MODE[u.mode]}, ${scope=='all'?'вся медиатека':esc(scope.slice(2))}, ${done?songsN(u.ids.length):u.phase=='screen'?'отбор':'сыграно: '+matchN(played(u))}</small><small class="why">${d?new Date(d).toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'}):'Дата не записана'}${lib!=S.lib?', другая медиатека':''}</small></div>
     <div class="row"><button id="b-run${k}" ${k<0?'class="main" data-act="cont"':`data-act="openrun" data-v="${k}"`}>${done?'Открыть':'Продолжить'}</button><button id="b-del${k}" class="ghost" data-act="delrun" data-v="${k}" aria-label="Удалить турнир">Удалить</button></div></li>`}).join('')}</ol></section>`;
 }
 function begin(mode){
   shelve();
   const seed=Math.random()*2**31|0,r=rng(seed),p=shuffle(pool(),r);S.run={v:2,at:Date.now(),scope:S.scope,mode,seed,log:'',phase:'duel',ids:p};
   if(mode=='quick')S.run.ids=p.slice(0,32);
-  if(mode=='all')Object.assign(S.run,{pass:2,mix:1e9});
+  if(mode=='all')Object.assign(S.run,{pass:3,mix:1e9});
   if(mode=='full'&&p.length>128)Object.assign(S.run,{phase:'screen',page:0,picks:[],pass:1,ids:shuffle(thin(p,r).ids,r)});
   else replay();
   S.view='run';render();
@@ -717,7 +726,7 @@ function modes(){
   const card=(id,h,d,m)=>`<button class="mode" id="b-${id}" data-act="begin" data-v="${id}"><b>${h}</b><span><strong>${m}</strong>${d}</span></button>`;
   return card('quick','Быстрый',`${songsN(q)}${n>32?' наугад':''}, на вылет. Проиграла – выбыла, финал последний. Места остальных зависят от того, как далеко они прошли. Итог: топ-${Math.min(10,q)}.`,`${matchN(koN(q))}, ${mins(koN(q)*5)}`)
   +card('full','Полный',(scr?`Сначала отметишь достойных по обложкам: ${pl(scr,'экран','экрана','экранов')}. До 128 песен сыграют 7 раундов и финал.${th.lim?` Из-за размера медиатеки берём до ${songsN(th.lim)} на артиста.`:''}`:'Все песни играют несколько раундов с соперниками своего уровня, лучшие выходят в финал.')+` Итог: топ-${Math.min(100,f)}.`,`${scr?'до '+lgN(f)+' матчей':matchN(lgN(f))}, ${mins(lgN(f)*5+scr*8)}`)
-  +(n>32?card('all','Марафон',`Все ${songsN(n)} играют один на один, без отбора. Проиграла – выбыла. Но на первых трёх этапах можно провести дальше обе песни из матча, по два раза на каждом. Итог: топ-${Math.min(100,n)}. Прогресс сохраняется.`,`${matchN(koN(n))}, ${mins(koN(n)*5)}`):'');
+  +(n>32?card('all','Марафон',`Все ${songsN(n)} играют один на один, без отбора. Проиграла – выбыла. На первых трёх этапах неудачную пару можно разбить решафлом, по два раза на каждом: обе песни сыграют с другими. Итог: топ-${Math.min(100,n)}. Прогресс сохраняется.`,`${matchN(koN(n))}, ${mins(koN(n)*5)}`):'');
 }
 function screen(u){
   const P=Math.ceil(u.ids.length/12),ids=u.ids.slice(u.page*12,u.page*12+12);
@@ -733,22 +742,22 @@ function outside(x,c){
   return`<a class="ear" id="e${c}" target="_blank" rel="noopener" href="${url}">${sp?'Слушать в Spotify':'Найти в Apple Music'}</a>`;
 }
 // Начало нового этапа: показываем один раз, до первого матча
-const gate=()=>{const u=S.run,v=live?.s.value;return S.view=='run'&&u?.phase=='duel'&&!!u.log&&v.n==1&&u.seen!==u.log.length};
+const gate=()=>{const u=S.run,v=live?.s.value;return S.view=='run'&&u?.phase=='duel'&&!!u.log&&v.n==1&&!v.re&&u.seen!==u.log.length};
 let gateAt=0;
 function next(u){
   const v=live.s.value,G=games(u),was=G.at(-1).label,up=G.filter(x=>x.label==was).flatMap(x=>x.both||[x.win]).slice(-6);gateAt=performance.now();
   return`<div class="gate"><div class="gin"><p class="was"><s>${was}</s></p>
   <h1 id="g-h"><small>${v.q==1?'Последний матч':`Этап ${v.st} из ${v.sts}`}</small>${v.label}</h1>
   <p class="gf">${v.q?'Осталось '+songsN(v.left):'Играют '+songsN(v.left)}, ${matchN(v.of)}</p>
-  ${v.q==1?'':`<div class="ups" aria-hidden="true">${up.map(i=>pic(S.songs[i])).join('')}</div><p class="gs">${v.q&&v.q>=u.mix?'Пары этого этапа остались прежними.':'Песни перемешаны, пары новые.'}${v.add?` Сначала дополнительные матчи: ${v.add}, потому что раньше ты провёл дальше обе песни.`:''}${v.max?` Обе песни из матча можно провести дальше: ${pl(v.max,'раз','раза','раз')}.`:''}</p>`}
+  ${v.q==1?'':`<div class="ups" aria-hidden="true">${up.map(i=>pic(S.songs[i])).join('')}</div><p class="gs">${v.q&&v.q>=u.mix?'Пары этого этапа остались прежними.':'Песни перемешаны, пары новые.'}${v.add?` Сначала дополнительные матчи: ${v.add}, потому что раньше ты провёл дальше обе песни.`:''}${v.max&&v.swap?` Неудачную пару можно разбить решафлом: ${pl(v.max,'раз','раза','раз')}.`:v.max?` Обе песни из матча можно провести дальше: ${pl(v.max,'раз','раза','раз')}.`:''}</p>`}
   <div class="row"><button id="b-go" class="main" data-act="stagego">${v.q==1?'К финалу':'Начать этап'}</button><button id="b-undo" class="ghost" data-act="undo">Отменить последний выбор</button><button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div></div></div>`;
 }
 function duel(u){
   if(gate())return next(u);
   const m=live.s.value,T=total(u),side=(i,c)=>`<div class="side" data-i="${i}"><button class="song" id="s${c}" data-act="win" data-v="${c}" aria-label="Выбрать: ${line(S.songs[i])}">${pic(S.songs[i],500)}<b>${esc(S.songs[i].t)}</b><span>${esc(S.songs[i].a)}</span></button>${canPlay(S.songs[i])?`<div class="tl${S.songs[i].am&&S.songs[i].p&&S.songs[i].f?' am':''}"><button class="ear" id="e${c}" data-act="ear" data-v="${i}"></button><input type="range" id="r${c}" data-i="${i}" min="0" max="1" step="0.1" aria-label="Момент песни">${S.songs[i].am&&S.songs[i].p&&S.songs[i].f?`<button class="whole" id="w${c}" data-act="whole" data-v="${i}" aria-pressed="false">Вся песня</button>`:''}<small><span id="t${c}"></span><span id="d${c}"></span></small></div>`:outside(S.songs[i],c)}</div>`;
-  return`<div class="play"><div class="bar2 line"><h1>${m.label}</h1><span class="cnt"><b>${m.extra?'Доп. матч '+of(m.n,m.add):'Матч '+of(m.n,m.of)}</b><span>Этап ${of(m.st,m.sts)}</span><span>Всего ${of(u.log.length,T)}</span></span></div>${seam((m.n-1)/m.of)}
+  return`<div class="play"><div class="bar2 line"><h1>${m.label}</h1><span class="cnt"><b>${m.extra?'Доп. матч '+of(m.n,m.add):'Матч '+of(m.n,m.of)}</b><span>Этап ${of(m.st,m.sts)}</span><span>Всего ${of(played(u),T)}</span></span></div>${seam((m.n-1)/m.of)}
   <div class="duel"><div class="bg">${[m.a,m.b].map((i,c)=>`<div id="bg${c}"><div class="blur">${pic(S.songs[i])}</div></div>`).join('')}</div>${side(m.a,0)}${side(m.b,1)}<div class="or">или</div></div>
-  <div class="bar2 foot"><button id="b-undo" data-act="undo"${u.log?'':' disabled'}>Отменить</button><button id="b-coin" data-act="coin">Монетка</button>${m.max&&!m.extra?`<button id="b-both" data-act="both"${m.both?'':' disabled'} aria-label="Провести дальше обе песни, осталось: ${m.both}">Обе дальше <b>${m.both}</b></button>`:''}<button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-fin" class="ghost" data-act="auto">Доиграть за меня</button>`:''}${S.src=='demo'||LOCAL||S.src=='am'?`<label class="sw" for="auto"><input type="checkbox" id="auto"${auto?' checked':''}>Играть при наведении</label>`:''}<p id="msg" role="status"></p></div></div>`;
+  <div class="bar2 foot"><button id="b-undo" data-act="undo"${u.log?'':' disabled'}>Отменить</button><button id="b-coin" data-act="coin">Монетка</button>${m.max&&!m.extra?`<button id="b-both" data-act="both"${m.both?'':' disabled'} aria-label="${m.swap?`Разбить пару и дать обеим других соперников, осталось: ${m.keep}`:`Провести дальше обе песни, осталось: ${m.both}`}">${m.swap?`Решафл <b>${m.keep}</b>`:`Обе дальше <b>${m.both}</b>`}</button>`:''}<button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>${S.src=='demo'?`<button id="b-fin" class="ghost" data-act="auto">Доиграть за меня</button>`:''}${S.src=='demo'||LOCAL||S.src=='am'?`<label class="sw" for="auto"><input type="checkbox" id="auto"${auto?' checked':''}>Играть при наведении</label>`:''}<p id="msg" role="status"></p></div></div>`;
 }
 const topOf=u=>Object.assign(live.s.value.slice(0,u.mode=='quick'?10:100),{how:live.s.value.how});
 let tab='top';
@@ -757,7 +766,7 @@ let gKey='',gAll=[];
 function games(u){
   const k=u.seed+u.mode+u.log;if(k==gKey)return gAll;gKey=k;gAll=[];
   const g=engine(u);let x=g.next();
-  for(const c of u.log){if(x.done)break;const {a,b,label}=x.value;gAll.push(c=='2'?{label,win:-1,lose:-1,both:[a,b]}:{label,win:+c?b:a,lose:+c?a:b});x=g.next(+c)}
+  for(const c of u.log){if(x.done)break;const {a,b,label}=x.value;if(c!='2'||!resh(u))gAll.push(c=='2'?{label,win:-1,lose:-1,both:[a,b]}:{label,win:+c?b:a,lose:+c?a:b});x=g.next(+c)}
   return gAll;
 }
 const canPlay=s=>S.src=='demo'||LOCAL&&s.id||!!s.am&&!!(s.p||s.f);
@@ -865,7 +874,7 @@ function result(u){
   const t=topOf(u),c=S.songs[t[0]],top=tab=='top';
   const wins=games(u).filter(x=>x.win==t[0]).length;
   return`<section class="champ"><div class="halo"><div>${pic(c)}</div></div><div class="in">${canPlay(c)?`<button class="cv" data-act="snip" data-v="${t[0]}">${pic(c,500)}<span class="ic"></span></button>`:`<span class="cv">${pic(c,500)}</span>`}
-  <div class="side2"><div class="txt"><h1>${esc(c.t)}</h1><p class="who">${esc(c.a)}</p></div><div class="more2"><p class="best">Лучшая за всё время</p><div class="facts"><span>1-е место</span><span>Побед: ${wins}</span><span>${u.mark!=null?`Твоих матчей: ${u.mark}, остальные автоматически`:'Сыграно: '+matchN(u.log.length)}</span><span>${MODE[u.mode]}</span></div></div></div></div></section>
+  <div class="side2"><div class="txt"><h1>${esc(c.t)}</h1><p class="who">${esc(c.a)}</p></div><div class="more2"><p class="best">Лучшая за всё время</p><div class="facts"><span>1-е место</span><span>Побед: ${wins}</span><span>${u.mark!=null?`Твоих матчей: ${played(u,u.log.slice(0,u.mark))}, остальные автоматически`:'Сыграно: '+matchN(played(u))}</span><span>${MODE[u.mode]}</span></div></div></div></div></section>
   <div class="wrap"><div class="top"><div class="tabs"><button id="b-tab1" data-act="tab" data-v="top" aria-pressed="${top}">Топ-${t.length}</button><button id="b-tab2" data-act="tab" data-v="stat" aria-pressed="${!top}">Статистика</button></div><div class="row"><button id="b-share" class="main" data-act="sharetop">Поделиться</button><button id="b-copy" data-act="copy">Скопировать списком</button>${u.mark!=null?'<button id="b-ret" data-act="ret">Вернуться к моим матчам</button>':''}<button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div></div><p id="msg" role="status"></p>
   <p>${canPlay(c)?'Нажми на обложку, чтобы послушать отрывок, а на название':'Нажми на название'}, чтобы увидеть, кого песня обыграла и кому уступила.</p>
   ${top?finder()+`<div id="toplist"${ask.trim()?' hidden':''}><ol class="list">${t.map((i,k)=>`<li><b>${k+1}</b>${cv(i)}${go(i,k?`<small class="why">${esc(t.how.get(i))}</small>`:'')}</li>`).join('')}</ol>
@@ -954,16 +963,16 @@ setInterval(()=>{
   if(P?.on||t-alive<60000)spent+=d;
 },500);
 function timed(u){ // запоминаем дюжину самых долгих: номер матча и секунды
-  const n=u.log.length;if(spentAt!=u.seed+'/'+n||spent<3)return;
+  const n=played(u);if(spentAt!=u.seed+'/'+u.log.length||spent<3)return;
   u.hard=[...(u.hard||[]).filter(x=>x[0]<n),[n,Math.round(spent)]].sort((a,b)=>b[1]-a[1]).slice(0,12);
 }
 const hardest=u=>{const G=games(u);return(u.hard||[]).filter(x=>G[x[0]]).slice(0,5).map(([n,t])=>({...G[n],t}))};
 const hardRow=x=>x.both?{i:x.both[0],j:x.both[1],why:'и «'+S.songs[x.both[1]].t+'»: обе прошли дальше'}:{i:x.win,j:x.lose,why:'обыграла «'+S.songs[x.lose].t+'»'};
 function choose(c){
-  if(busy||gate())return;busy=true;hush();timed(S.run);
+  if(busy||gate())return;busy=true;hush();const sw=c==2&&resh(S.run);if(!sw)timed(S.run);
   const go=()=>{busy=false;S.run.log+=c;live.s=live.g.next(c);if(live.s.done)S.run.phase='done';render(!live.s.done);if(gate()){scrollTo(0,0);$('b-go').focus({preventScroll:true})}};
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return go();
-  if(c==2)for(const x of['s0','s1'])$(x).classList.add('win');else{$('s'+c).classList.add('win');$('s'+(1-c)).classList.add('lose')}setTimeout(go,c==2?320:230);
+  if(sw)$('s1').classList.add('lose');else if(c==2)for(const x of['s0','s1'])$(x).classList.add('win');else{$('s'+c).classList.add('win');$('s'+(1-c)).classList.add('lose')}setTimeout(go,c==2&&!sw?320:230);
 }
 /* ---------- поделиться: картинка рисуется прямо в браузере ---------- */
 const pics=(src,t=8000)=>new Promise((ok,no)=>{const m=new Image();m.crossOrigin='anonymous';setTimeout(no,t);m.onload=()=>ok(m);m.onerror=no;m.src=src});
@@ -1064,7 +1073,7 @@ async function page(u,W,bodyH,sub){
   const wd=W-660;x.fillStyle=c.f;x.font='600 34px '+TEXT;x.fillText(sub,592,112);
   let z=170,L;do{x.font=`900 ${z}px ${HEAD}`;L=wrap(x,s.t,wd,2);z-=8}while(z>80&&L.at(-1).endsWith('…'));z+=8;
   let y=130+z*.8;L.forEach((l,n)=>{x.fillText(l,588,y+n*z*.94)});y+=(L.length-1)*z*.94+66;x.font='800 46px '+TEXT;x.fillText(cutTo(x,s.a,wd),592,y);
-  let X=592;[MODE[u.mode],'Сыграно: '+matchN(u.log.length)].forEach(q=>{x.font='600 30px '+TEXT;const w=x.measureText(q).width+48;x.globalAlpha=.18;x.beginPath();x.roundRect(X,y+34,w,58,29);x.fill();x.globalAlpha=1;x.fillText(q,X+24,y+73);X+=w+14});
+  let X=592;[MODE[u.mode],'Сыграно: '+matchN(played(u))].forEach(q=>{x.font='600 30px '+TEXT;const w=x.measureText(q).width+48;x.globalAlpha=.18;x.beginPath();x.roundRect(X,y+34,w,58,29);x.fill();x.globalAlpha=1;x.fillText(q,X+24,y+73);X+=w+14});
   x.globalAlpha=.8;x.font='600 32px '+TEXT;x.textAlign='center';x.fillText('GOAT: турнир песен',W/2,H-44);x.textAlign='left';x.globalAlpha=1;
   return{k,x,c,top:HH};
 }
@@ -1162,7 +1171,7 @@ const acts={
   pauto(){const u=S.run;u.picks=[...new Set([...u.picks,...[...u.ids].sort((a,b)=>taste(b)-taste(a))])].slice(0,Math.max(128,Math.min(128,u.picks.length)));finishScreen()},
   win(v){choose(+v)},coin(){choose(Math.random()<.5?0:1)},
   ear(v){v=+v;P?.i===v?P.on?pause():start(v,now()):start(v)},
-  undo(){if(busy)return;S.run.log=S.run.log.slice(0,-1);if(S.run.hard)S.run.hard=S.run.hard.filter(x=>x[0]<S.run.log.length);replay();render(1)},
+  undo(){if(busy)return;S.run.log=S.run.log.slice(0,-1);if(S.run.hard)S.run.hard=S.run.hard.filter(x=>x[0]<played(S.run));replay();render(1)},
   auto(){if(busy)return;const u=S.run;u.mark=u.log.length;while(!live.s.done){const m=live.s.value,c=taste(m.b)>taste(m.a)?1:0;u.log+=c;live.s=live.g.next(c)}u.phase='done';render()},
   ret(){const u=S.run;u.log=u.log.slice(0,u.mark);delete u.mark;replay();render()},
   copy(){const t=topOf(S.run).map((i,k)=>`${k+1}. ${S.songs[i].a} – ${S.songs[i].t}`).join('\n');Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>say('Топ скопирован.'),()=>say('Браузер не дал скопировать. Выдели список вручную.'))}
