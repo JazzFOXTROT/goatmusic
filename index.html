@@ -163,7 +163,7 @@ dialog :focus-visible{outline-color:var(--f)}
 .dock #msg:empty{display:none}
 .sum span{display:block;color:var(--dim)}
 .figs{display:flex;flex-wrap:wrap;gap:12px 48px}.figs div{display:flex;gap:10px;align-items:baseline;color:var(--dim)}.figs b{font:900 clamp(52px,8vw,84px)/.9 var(--d);color:var(--ink)}
-.bars{display:grid;margin-top:12px}.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:14px;align-items:center;padding:4px 0;font-weight:600;width:100%}.bar i{height:3px;background:var(--ink)}.bar span:last-child{text-align:right;color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}
+.bars{display:grid;margin-top:12px}.scroll{max-height:min(66vh,520px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff55 transparent;padding-right:12px;padding-bottom:32px;-webkit-mask:linear-gradient(#000 calc(100% - 40px),transparent);mask:linear-gradient(#000 calc(100% - 40px),transparent);align-content:start}.tabs small{font:inherit;opacity:.6;margin-left:4px}.wrap>.runs{border-bottom:0}#modes .tabs button{white-space:nowrap}@media(max-width:640px){#modes .tabs{gap:0 22px;flex-wrap:nowrap}#modes .tabs button{font-size:clamp(22px,6.9vw,30px)}}.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3em;gap:14px;align-items:center;padding:4px 0;font-weight:600;width:100%}.bar i{height:3px;background:var(--ink)}.bar span:last-child{text-align:right;color:var(--dim);font-weight:400;font-variant-numeric:tabular-nums}
 .scope{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}select{appearance:none;-webkit-appearance:none;max-width:100%;min-height:44px;padding:4px 26px 4px 0;border:0;border-bottom:1px solid var(--ink);border-radius:0;font-weight:600;font-size:17px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") right center/12px no-repeat;text-overflow:ellipsis}select option,select optgroup{background:#121212;color:#fff}
 .modes{border-top:1px solid var(--line)}.mode{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 32px;align-items:center;width:100%;padding:20px 0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400}.mode b{font:900 clamp(48px,7.4vw,92px)/.86 var(--d)}.mode strong{display:block;font-weight:600;font-size:19px;color:var(--ink)}.mode span{color:var(--dim)}
 @media(hover:hover){button.mode:hover{text-decoration:none!important}.modes:hover .mode:not(:hover) b{color:#6e6e6e}.mode b{transition:color .15s}}
@@ -599,7 +599,7 @@ const lgN=n=>Math.min(7,lg(n))*(n>>1)+Math.min(16,2**Math.floor(Math.log2(n)))-1
 const total=u=>u.mode=='full'?lgN(u.ids.length):koN(u.ids.length)+(u.pass&&!resh(u)?u.log.split('2').length-1:0);
 
 /* ---------- состояние ---------- */
-const KEY='goat-v1';let S={src:null,songs:[],view:'home',scope:'all',run:null},live=null,busy=false,allArt=false;
+const KEY='goat-v1';let S={src:null,songs:[],view:'home',scope:'all',run:null},live=null,busy=false;
 const lean=l=>l.map(({p,u,...x})=>x);let lost=false;
 const save=()=>{
   const put=o=>{try{localStorage.setItem(KEY,JSON.stringify(o));return true}catch{return false}};
@@ -654,26 +654,28 @@ function setLib(src,songs){
   const now=S.run;shelve();
   if(!keepLib()){if(S.hist[0]?.run==now)S.hist.shift();S.run=now;say('В браузере не хватает места, чтобы сохранить прошлые турниры. Удали ненужные из списка «Мои турниры».');return false}
   const j=JSON.stringify(songs),same=src=='demo'?'demo':[...new Set(S.hist.map(h=>h.lib))].find(l=>l!='demo'&&localStorage.getItem(libKey(l))==j);
-  S={src,songs,view:'stats',scope:'all',run:null,lib:same||newId(),hist:S.hist};tones.clear();allArt=false;if(src!='demo')localStorage.removeItem('goat-mine');return true;
+  S={src,songs,view:'stats',scope:'all',run:null,lib:same||newId(),hist:S.hist};tones.clear();if(src!='demo')localStorage.removeItem('goat-mine');return true;
 }
 function openRun(k){
   const h=S.hist[k],songs=h.lib==S.lib?S.songs:h.src=='demo'?demo():mem(libKey(h.lib),null);
   if(!songs)return say('Песни этого турнира не нашлись в браузере.');
   S.hist.splice(k,1);const now=S.run;shelve();
   if(h.lib!=S.lib){if(!keepLib()){if(S.hist[0]?.run==now)S.hist.shift();S.run=now;S.hist.splice(k,0,h);return say('В браузере не хватает места.')}S.songs=songs;S.src=h.src;S.lib=h.lib;tones.clear();S.healed=0;if(S.src=='am'&&M)(songs.some(s=>s.c&&!s.u)?refill():Promise.resolve()).then(heal)}
-  S.run=h.run;S.scope=h.scope;S.view='run';tab='top';render();
+  S.run=h.run;S.run.scope??=h.scope;S.scope='all';past=false;S.view='run';tab='top';render();
 }
 const MODE={quick:'Быстрый',full:'Полный',all:'Марафон'};
-function runs(){ // список для экрана медиатеки
-  const all=[...(S.run?[{run:S.run,lib:S.lib,scope:scopeOf(S.run),k:-1}]:[]),...S.hist.map((h,k)=>({...h,k}))];if(!all.length)return'';
-  return`<section class="st" id="runs"><h2>Мои турниры</h2><ol class="runs">${all.map(({run:u,lib,scope,k})=>{
+let past=false; // открыта вкладка «Мои турниры»
+function runs(){ // экран медиатеки: незаконченный турнир сверху, остальные во вкладке рядом с новым
+  const all=[...(S.run?[{run:S.run,lib:S.lib,scope:scopeOf(S.run),k:-1}]:[]),...S.hist.map((h,k)=>({...h,k}))],now=all.find(x=>x.run.phase!='done'),old=all.filter(x=>x!=now);
+  const row=({run:u,lib,scope,k})=>{
     const d=u.end||u.at,done=u.phase=='done',w=done&&u.win;
     return`<li>${w?`<span class="cv">${pic(w)}</span>`:'<span class="cv wait"></span>'}<div><strong>${w?esc(w.t):done?'Топ готов':'Ещё идёт'}</strong><small>${w?esc(w.a)+'. ':''}${MODE[u.mode]}, ${scope=='all'?'вся медиатека':esc(scope.slice(2))}, ${done?songsN(u.ids.length):u.phase=='screen'?'отбор':'сыграно: '+matchN(played(u))}</small><small class="why">${d?new Date(d).toLocaleDateString('ru',{day:'numeric',month:'long',year:'numeric'}):'Дата не записана'}${lib!=S.lib?', другая медиатека':''}</small></div>
-    <div class="row"><button id="b-run${k}" ${k<0?'class="main" data-act="cont"':`data-act="openrun" data-v="${k}"`}>${done?'Открыть':'Продолжить'}</button><button id="b-del${k}" class="ghost" data-act="delrun" data-v="${k}" aria-label="Удалить турнир">Удалить</button></div></li>`}).join('')}</ol></section>`;
+    <div class="row"><button id="b-run${k}"${k==now?.k?' class="main"':''} ${k<0?'data-act="cont"':`data-act="openrun" data-v="${k}"`}>${done?'Открыть':'Продолжить'}</button><button id="b-del${k}" class="ghost" data-act="delrun" data-v="${k}" aria-label="Удалить турнир">Удалить</button></div></li>`};
+  return{now:now?`<ol class="runs" id="runs" aria-label="Незаконченный турнир">${row(now)}</ol>`:'',n:old.length,old:`<ol class="runs scroll" id="past" tabindex="0" aria-label="Мои турниры">${old.map(row).join('')}</ol>`};
 }
 function begin(mode){
   shelve();
-  const seed=Math.random()*2**31|0,r=rng(seed),p=shuffle(pool(),r);S.run={v:2,at:Date.now(),scope:S.scope,mode,seed,log:'',phase:'duel',ids:p};
+  const seed=Math.random()*2**31|0,r=rng(seed),p=shuffle(pool(),r);S.run={v:2,at:Date.now(),scope:S.scope,mode,seed,log:'',phase:'duel',ids:p};S.scope='all';past=false;
   if(mode=='quick')S.run.ids=p.slice(0,32);
   if(mode=='all')Object.assign(S.run,{pass:3,mix:1e9});
   if(mode=='full'&&p.length>128)Object.assign(S.run,{phase:'screen',page:0,picks:[],pass:1,ids:shuffle(thin(p,r).ids,r)});
@@ -684,7 +686,7 @@ const taste=i=>hash(S.songs[i].t+S.songs[i].a+'вкус');
 
 /* ---------- экраны ---------- */
 const line=s=>esc(s.t)+', '+esc(s.a);
-const bars=(list,k)=>list.map(([n,c])=>`<button class="bar" data-act="scope" data-v="${k}:${esc(n)}"><span>${esc(n)}</span><i style="width:${Math.max(2,c/list[0][1]*100)}%"></i><span>${c}</span></button>`).join('');
+const bars=(list,name)=>`<div class="bars scroll" tabindex="0" role="region" aria-label="${name}">`+list.map(([n,c])=>`<div class="bar"><span>${esc(n)}</span><i style="width:${Math.max(2,c/list[0][1]*100)}%"></i><span>${c}</span></div>`).join('')+'</div>';
 const NAV=`<header class="nav"><button data-act="home" aria-label="На главную"><strong>GOAT</strong></button><a href="en/" data-lang="en" lang="en">English</a></header>`;
 // Линия на стыке: сколько сыграно в текущем этапе
 let seamWas=0;
@@ -708,14 +710,15 @@ const views={
     ${LIB.bad.length?`<p class="note">Не прочитались: ${LIB.bad.map(esc).join(', ')}</p>`:''}<div class="dock"><button id="b-collect" class="main" data-act="collect">Собрать медиатеку</button>${LIB.am?'<button id="b-out" class="ghost" data-act="amout">Выйти из Apple Music</button>':''}<p id="msg" role="status"></p></div></div>`;
   },
   stats(){
-    const g=count(s=>s.g),a=count(s=>s.a),known=g.some(x=>x[0]!='Без жанра'),N=known?Math.max(8,Math.min(14,g.length)):14;
+    const g=count(s=>s.g),a=count(s=>s.a),known=g.some(x=>x[0]!='Без жанра');
+    const R=runs(),P=past&&R.n>0,fresh=S.run||S.hist.length?'Новый турнир':'Выбери турнир';
     return`<div class="wrap">${NAV}<div class="st"><h1 class="sum">${songsN(S.songs.length)}<span>${pl(a.length,'артист','артиста','артистов')}${known?', '+pl(g.length,'жанр','жанра','жанров'):''}</span></h1>
     <div class="row">${S.src=='mac'||S.src=='am'?'<button id="b-mac" class="ghost" data-act="mac">Выбрать плейлисты</button>':''}<button id="b-home" class="ghost" data-act="home">Сменить медиатеку</button></div></div>
-    ${runs()}
-    <section id="modes" class="st"><h2>${S.run||S.hist.length?'Новый турнир':'Выбери турнир'}</h2><div class="scope"><label for="scope">Играют</label><select id="scope"><option value="all">вся медиатека</option>${known?`<optgroup label="Жанры">${g.map(x=>opt('g',x)).join('')}</optgroup>`:''}<optgroup label="Артисты">${a.filter(x=>x[1]>3).map(x=>opt('a',x)).join('')}</optgroup></select></div><div class="modes">${modes()}</div></section>
+    ${R.now}
+    <section id="modes" class="st">${R.n?`<h2 class="tabs"><button id="b-new" data-act="past" data-v="" aria-pressed="${!P}">${fresh}</button><button id="b-past" data-act="past" data-v="1" aria-pressed="${P}">Мои турниры <small>${R.n}</small></button></h2>`:`<h2>${fresh}</h2>`}${P?R.old:`<div class="scope"><label for="scope">Играют</label><select id="scope"><option value="all">вся медиатека</option>${known?`<optgroup label="Жанры">${g.map(x=>opt('g',x)).join('')}</optgroup>`:''}<optgroup label="Артисты">${a.filter(x=>x[1]>3).map(x=>opt('a',x)).join('')}</optgroup></select></div><div class="modes">${modes()}</div>`}</section>
     ${finder()}
     ${S.src=='own'?`<details class="more imp" id="more"><summary>Не хватает песен? Добавь плейлисты</summary><div><p>Песни из плейлистов не всегда попадают в общий список медиатеки. Открой плейлист в Apple Music, выдели всё, скопируй и вставь сюда. Можно добавлять плейлисты по одному, повторы отсеются сами.</p><label for="txt"><b>Песни из плейлиста</b></label><textarea id="txt" placeholder="Исполнитель – Название"></textarea><div class="row"><button id="b-parse" class="main" data-act="parse">Добавить в медиатеку</button><label for="file" class="note"><b>или файлы</b> <input id="file" type="file" multiple accept=".zip,.txt,.csv,.tsv,.json,.xml"></label></div></div></details><p id="msg" role="status" style="font-weight:800"></p>`:''}
-    <div class="cols">${known?`<section><h2>Жанры</h2><div class="bars">${bars(g.slice(0,14),'g')}</div></section>`:''}<section class="arts"><h2>Артисты</h2><div class="bars">${bars(allArt?a:a.slice(0,N),'a')}</div>${a.length>N?`<button id="b-more" class="ghost" data-act="allart">${allArt?'Свернуть':'Показать всех'}</button>`:''}</section></div></div>`;
+    <div class="cols">${known?`<section><h2>Жанры</h2>${bars(g,'Жанры')}</section>`:''}<section class="arts"><h2>Артисты</h2>${bars(a,'Артисты')}</section></div></div>`;
   },
   run(){const u=S.run;return u.phase=='screen'?screen(u):u.phase=='done'?result(u):duel(u)}
 };
@@ -1150,17 +1153,16 @@ const acts={
   openrun(v){openRun(+v)},
   delrun(v,b){ // удаление со второго нажатия
     if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Точно удалить?';b.setAttribute('aria-label','Точно удалить турнир?');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Удалить';b.setAttribute('aria-label','Удалить турнир')}},4000);return}
-    if(+v<0){S.run=null;live=null}else S.hist.splice(+v,1);dropLibs();render(1)},
+    if(+v<0){S.run=null;live=null}else S.hist.splice(+v,1);const y=$('past')?.scrollTop;dropLibs();render(1);if(y&&$('past'))$('past').scrollTop=y},
   toimport(){$('import').scrollIntoView({behavior:'smooth'});$('txt').focus({preventScroll:true})},
   parse(){load($('txt').value)},
   mine(){
     const m=mine();if(!m)return acts.home();
-    if(m!==S){shelve();S={src:m.src,songs:m.songs,view:'stats',scope:'all',run:null,lib:m.lib,hist:S.hist};live=null;tones.clear();allArt=false;localStorage.removeItem('goat-mine');if(S.src=='am'&&M)refill().then(heal)}
+    if(m!==S){shelve();S={src:m.src,songs:m.songs,view:'stats',scope:'all',run:null,lib:m.lib,hist:S.hist};live=null;tones.clear();localStorage.removeItem('goat-mine');if(S.src=='am'&&M)refill().then(heal)}
     S.view='stats';render();
   },
   home(){S.view='home';render()},stats(){S.view='stats';render()},cont(){S.view='run';render()},
-  allart(){allArt=!allArt;render(1)},
-  scope(v){S.scope=v;$('scope').value=v;document.querySelector('.modes').innerHTML=modes();save();$('modes').scrollIntoView({behavior:'smooth'})},
+  past(v){past=!!v;render(1);$(past?'b-past':'b-new')?.focus({preventScroll:true})},
   begin,
   both(){if(!live.s.done&&live.s.value.both)choose(2)},
   stagego(){S.run.seen=S.run.log.length;render()},
