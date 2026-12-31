@@ -253,6 +253,7 @@ function cover(s,own){
 }
 
 /* ---------- настоящие обложки для списков: каталог MusicBrainz и Cover Art Archive ---------- */
+const LINK=/^#top=([\w-]{20,30000})$/.exec(location.hash)?.[1];
 const mem=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const ART=mem('goat-art',{});let wantArt=mem('goat-covers',true),artQ=[],artBusy=false,artFail=0; // ключ альбома → номер в каталоге, 0 – не нашлось
 const clean=t=>t.replace(/^.*\b\d+(st|nd|rd|th) (ep|single|mini album|album) ['‘"“](.+)['’"”]$/i,'$3').replace(/\s*-\s*the \d+(st|nd|rd|th) .*album.*$/i,'').replace(/\s*[-–—]\s*(single|ep)$/i,'').replace(/\s*[([](?![^)\]]*taylor)[^)\]]*(deluxe|remaster|edition|version|expanded|bonus|anniversary|explicit)[^)\]]*[)\]]/gi,'').replace(/\s+-\s+.*(remaster|deluxe|edition).*$/i,'').trim();
@@ -338,7 +339,7 @@ if(WEB){
     if(!window.MusicKit)await new Promise((ok,no)=>{document.addEventListener('musickitloaded',ok,{once:true});const e=document.createElement('script');e.src='https://js-cdn.music.apple.com/musickit/v3/musickit.js';e.onerror=()=>no(Error('blocked'));document.head.append(e);setTimeout(()=>no(Error('timeout')),25000)});
     M=await MusicKit.configure({developerToken:token,app:{name:'GOAT',build:'1'}})||MusicKit.getInstance();
   })();
-  amWait.then(async()=>{
+  if(LINK)amWait.catch(()=>{});else amWait.then(async()=>{
     let back=0;try{back=sessionStorage.getItem('goat-login');sessionStorage.removeItem('goat-login')}catch{}
     if(back){if(M.isAuthorized)return acts.mac();amNote=NOLOGIN;if(S.view=='home')render(1)}
     if(M.isAuthorized)land().catch(()=>{});
@@ -602,6 +603,7 @@ const total=u=>u.mode=='full'?lgN(u.ids.length):koN(u.ids.length)+(u.pass&&!resh
 const KEY='goat-v1';let S={src:null,songs:[],view:'home',scope:'all',run:null},live=null,busy=false;
 const lean=l=>l.map(({p,u,...x})=>x);let lost=false;
 const save=()=>{
+  if(LINK)return; // чужой топ по ссылке никуда не сохраняем
   const put=o=>{try{localStorage.setItem(KEY,JSON.stringify(o));return true}catch{return false}};
   if(S.src=='am'&&S.slim)return put({...S,songs:lean(S.songs)})||nospace();
   if(put({...S,songs:S.src=='demo'?[]:S.songs}))return;
@@ -767,6 +769,7 @@ let tab='top';
 // Все сыгранные матчи: раунд, пара, кто победил
 let gKey='',gAll=[];
 function games(u){
+  if(u.games)return u.games;
   const k=u.seed+u.mode+u.log;if(k==gKey)return gAll;gKey=k;gAll=[];
   const g=engine(u);let x=g.next();
   for(const c of u.log){if(x.done)break;const {a,b,label}=x.value;if(c!='2'||!resh(u))gAll.push(c=='2'?{label,win:-1,lose:-1,both:[a,b]}:{label,win:+c?b:a,lose:+c?a:b});x=g.next(+c)}
@@ -839,13 +842,13 @@ function paint(i){
 }
 const placeOf=(n,T,all)=>n+'-е место'+(n>T?' из '+all:'');
 function story(){
-  const i=trail.at(-1),u=S.run,s=S.songs[i],G=games(u).filter(x=>x.win==i||x.lose==i||x.both?.includes(i)),W=G.filter(x=>x.win==i).length,L=G.filter(x=>x.lose==i).length,done=u.phase=='done',all=done?live.s.value:[],T=done?topOf(u).length:0,place=all.indexOf(i)+1;
-  const free=!done?(G.some(x=>x.lose==i&&!x.label.startsWith('Раунд'))?'Точное место станет известно после финала.':G.length?'':'Песня в турнире, её матч ещё впереди.'):u.mode=='full'?G.filter(x=>x.label.startsWith('Раунд')).length<Math.min(7,lg(u.ids.length))&&'В одном раунде соперника не досталось, засчитана победа.':G[0].label!=stage(2**lg(u.ids.length)/2)&&'Первый раунд прошла без соперника: песен не хватило на полную сетку.';
+  const i=trail.at(-1),u=S.run,s=S.songs[i],G=games(u).filter(x=>x.win==i||x.lose==i||x.both?.includes(i)),[W,L]=u.score?.[i]||[G.filter(x=>x.win==i).length,G.filter(x=>x.lose==i).length],done=u.phase=='done',all=done?live.s.value:[],T=done?topOf(u).length:0,place=all.indexOf(i)+1;
+  const free=u.games?W+L>G.length&&'По ссылке видны не все матчи этой песни.':!done?(G.some(x=>x.lose==i&&!x.label.startsWith('Раунд'))?'Точное место станет известно после финала.':G.length?'':'Песня в турнире, её матч ещё впереди.'):u.mode=='full'?G.filter(x=>x.label.startsWith('Раунд')).length<Math.min(7,lg(u.ids.length))&&'В одном раунде соперника не досталось, засчитана победа.':G[0].label!=stage(2**lg(u.ids.length)/2)&&'Первый раунд прошла без соперника: песен не хватило на полную сетку.';
   $('dlg').innerHTML=`<div class="dlg"><div class="art">${pic(s,500)}</div><div class="dbar">${trail.length>1?'<button id="d-back" class="rnd" data-act="dback" aria-label="Назад"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>':'<span></span>'}<div class="row">${done?'<button id="d-share" class="rnd" data-act="sharesong" aria-label="Поделиться"><svg viewBox="0 0 20 20"><path d="M10 12V3M6 6l4-4 4 4M4 10v7h12v-7"/></svg></button>':''}<button id="d-close" class="rnd" data-act="dclose" aria-label="Закрыть"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div></div>
   <header class="dhead"><h2>${esc(s.t)}</h2><p>${esc(s.a)}</p>${canPlay(s)?`<button class="cv" data-act="snip" data-v="${i}"><span class="ic"></span></button>`:''}</header>
   <div class="facts"><span>${done?placeOf(place,T,all.length):G.some(x=>x.lose==i&&!x.label.startsWith('Раунд'))?'Выбыла':'В игре'}</span><span>${W?'Побед: '+W:'Без побед'}</span>${L?`<span>Поражений: ${L}</span>`:''}</div>
   <p id="dmsg" role="status"></p>
-  <ol class="list">${G.slice().reverse().map(x=>{const w=x.win==i,o=x.both?x.both.find(y=>y!=i):w?x.lose:x.win,q=all.indexOf(o)+1;return`<li>${cv(o)}${go(o,`<small class="why">${x.label}${!done?'':q<=T?', в топе '+q+'-я':', место: '+q}</small>`)}<span class="res${w||x.both?'':' l'}">${x.both?'Обе дальше':w?'Обыграла':'Уступила'}</span></li>`}).join('')}</ol>${free?`<p class="note">${free}</p>`:''}</div>`;
+  <ol class="list">${G.slice().reverse().map(x=>{const w=x.win==i,o=x.both?x.both.find(y=>y!=i):w?x.lose:x.win,q=all.indexOf(o)+1;return`<li>${cv(o)}${go(o,`<small class="why">${x.label}${!done||!q?'':q<=T?', в топе '+q+'-я':', место: '+q}</small>`)}<span class="res${w||x.both?'':' l'}">${x.both?'Обе дальше':w?'Обыграла':'Уступила'}</span></li>`}).join('')}</ol>${free?`<p class="note">${free}</p>`:''}</div>`;
   paint(i);findArt([i,...G.flatMap(x=>x.both||[x.win,x.lose])],1);
   $('dlg').scrollTop=0;ui();
 }
@@ -855,7 +858,7 @@ function tally(t,f){ // сколько песен в топе, лучшее ме
   return[...m.values()].sort((a,b)=>b.n-a.n||a.best-b.best);
 }
 function calc(u,t){
-  const A=tally(t,x=>x.a),G=tally(t,x=>x.g).filter(x=>x.name!='Без жанра'),B=tally(t,x=>x.b),libA=new Map(count(x=>x.a)),libG=new Map(count(x=>x.g)),T=t.length,L=S.songs.length;
+  const A=tally(t,x=>x.a),G=tally(t,x=>x.g).filter(x=>x.name!='Без жанра'),B=tally(t,x=>x.b),libA=u.libA||new Map(count(x=>x.a)),libG=u.libG||new Map(count(x=>x.g)),T=t.length,L=u.lib||S.songs.length;
   const pct=(a,b)=>{const v=a/b*100;return(v>0&&v<1?'<1':Math.round(v))+'%'};
   const sharp=A.filter(x=>x.n>1&&libA.get(x.name)>2&&x.n/libA.get(x.name)>=.25).sort((a,b)=>b.n/libA.get(b.name)-a.n/libA.get(a.name)||b.n-a.n)[0],one=A.filter(x=>x.n==1).length;
   const albums=B.filter(x=>x.n>1&&album(S.songs[x.i])).slice(0,8).map(x=>({...x,title:album(S.songs[x.i])})),way=games(u).filter(x=>x.win==t[0]).map(x=>[x.label,x.lose]),lead=`Больше всего мест занимает <b>${esc(A[0].name)}</b>: ${pct(A[0].n,T)} топа.${sharp?` Самое точное попадание у <b>${esc(sharp.name)}</b>: в топе ${sharp.n} из ${songsN(libA.get(sharp.name)).replace(/песня$/,'песни').replace(/песни$/,x=>libA.get(sharp.name)%10==1&&libA.get(sharp.name)%100!=11?x:'песен')}.`:''}${one?` ${pl(one,'артист попал','артиста попали','артистов попали')} в топ с одной песней.`:''}`;
@@ -878,9 +881,9 @@ function result(u){
   const wins=games(u).filter(x=>x.win==t[0]).length;
   return`<section class="champ"><div class="halo"><div>${pic(c)}</div></div><div class="in">${canPlay(c)?`<button class="cv" data-act="snip" data-v="${t[0]}">${pic(c,500)}<span class="ic"></span></button>`:`<span class="cv">${pic(c,500)}</span>`}
   <div class="side2"><div class="txt"><h1>${esc(c.t)}</h1><p class="who">${esc(c.a)}</p></div><div class="more2"><p class="best">Лучшая за всё время</p><div class="facts"><span>1-е место</span><span>Побед: ${wins}</span><span>${u.mark!=null?`Твоих матчей: ${played(u,u.log.slice(0,u.mark))}, остальные автоматически`:'Сыграно: '+matchN(played(u))}</span><span>${MODE[u.mode]}</span></div></div></div></div></section>
-  <div class="wrap"><div class="top"><div class="tabs"><button id="b-tab1" data-act="tab" data-v="top" aria-pressed="${top}">Топ-${t.length}</button><button id="b-tab2" data-act="tab" data-v="stat" aria-pressed="${!top}">Статистика</button></div><div class="row"><button id="b-share" class="main" data-act="sharetop">Поделиться</button><button id="b-copy" data-act="copy">Скопировать списком</button>${u.mark!=null?'<button id="b-ret" data-act="ret">Вернуться к моим матчам</button>':''}<button id="b-exit" class="ghost" data-act="stats">К медиатеке</button></div></div><p id="msg" role="status"></p>
+  <div class="wrap"><div class="top"><div class="tabs"><button id="b-tab1" data-act="tab" data-v="top" aria-pressed="${top}">Топ-${t.length}</button><button id="b-tab2" data-act="tab" data-v="stat" aria-pressed="${!top}">Статистика</button></div><div class="row"><button id="b-share" class="main" data-act="sharetop">Поделиться</button><button id="b-copy" data-act="copy">Скопировать списком</button>${u.mark!=null?'<button id="b-ret" data-act="ret">Вернуться к моим матчам</button>':''}${LINK?'<button id="b-exit" class="ghost" data-act="own">Сыграть со своей музыкой</button>':'<button id="b-exit" class="ghost" data-act="stats">К медиатеке</button>'}</div></div><p id="msg" role="status"></p>
   <p>${canPlay(c)?'Нажми на обложку, чтобы послушать отрывок, а на название':'Нажми на название'}, чтобы увидеть, кого песня обыграла и кому уступила.</p>
-  ${top?finder()+`<div id="toplist"${ask.trim()?' hidden':''}><ol class="list">${t.map((i,k)=>`<li><b>${k+1}</b>${cv(i)}${go(i,k?`<small class="why">${esc(t.how.get(i))}</small>`:'')}</li>`).join('')}</ol>
+  ${top?(LINK?'':finder())+`<div id="toplist"${ask.trim()?' hidden':''}><ol class="list">${t.map((i,k)=>`<li><b>${k+1}</b>${cv(i)}${go(i,k?`<small class="why">${esc(t.how.get(i))}</small>`:'')}</li>`).join('')}</ol>
   <p class="note">Как посчитано: чем дальше песня прошла, тем она выше. Если две вылетели в одном раунде, выше та, что уступила более сильной.${u.mode=='full'&&t.length>16?' Не попавшие в финал идут по числу побед и силе соперников.':''}</p></div>`:numbers(u,t)}</div>`;
 }
 // Главная: две песни спорят за место, проигравшую сменяет следующая
@@ -947,6 +950,51 @@ function load(...texts){
   if(fresh.length<4)return say('Нашлось слишком мало песен: нужно хотя бы четыре.');
   if(setLib('own',fresh))render();
 }
+
+/* ---------- ссылка на готовый топ: всё нужное лежит в самом адресе, сервера нет ---------- */
+// Открыть свой результат, потом добавить к адресу ?link: страница перейдёт на готовую ссылку. Кнопок для этого нет.
+const flow=async(d,z)=>new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(z)).arrayBuffer());
+const stageNo=l=>{for(let k=1;k<=65536;k*=2)if(stage(k)==l)return k;const m=l.match(/\d+/g);return m?[+m[0],+m[1]]:1},stageName=k=>Array.isArray(k)?'Раунд '+k[0]+' из '+k[1]:stage(k);
+async function catalog(c,ids){ // песни каталога по номерам, вход в Apple Music для этого не нужен
+  const {token}=await fetch('musickit.json',{cache:'no-cache'}).then(x=>x.json()),m=new Map(),get=async q=>{const x=await fetch(`https://api.music.apple.com/v1/catalog/${c}/songs?`+new URLSearchParams(q),{headers:{Authorization:'Bearer '+token}});if(!x.ok&&x.status!=404)throw Error(x.status);return x.ok?x.json():{}};
+  const row=x=>{const a=x.attributes,p=a.previews?.[0]?.url;return{d:Math.round((a.durationInMillis||0)/1000),t:a.name,a:a.artistName,b:a.albumName?a.artistName+a.albumName:'',g:(a.genreNames||[]).find(n=>n&&n!='Music')||'Без жанра',am:x.id,c:x.id,p:inP(p),u:inU(a.artwork?.url),f:0}};
+  for(let i=0;i<ids.length;i+=100)for(const x of(await get({ids:ids.slice(i,i+100).join()})).data||[])m.set(x.id,row(x));
+  const gone=ids.filter(i=>!m.has(i));
+  for(let i=0;i<gone.length;i+=25){const d=await get({'filter[equivalents]':gone.slice(i,i+25).join()}).catch(()=>({})),by=new Map((d.data||[]).map(x=>[x.id,x]));for(const [was,l] of Object.entries(d.meta?.filters?.equivalents||{})){const x=l.map(y=>by.get(y.id)).find(Boolean);if(x)m.set(was,row(x))}}
+  return m;
+}
+async function makeLink(){
+  const u=S.run,all=live.s.value,t=topOf(u),G=games(u),H=hardest(u).filter(x=>!x.both),use=[],no=new Map(),n=i=>{if(!no.has(i)){no.set(i,use.length);use.push(i)}return no.get(i)};t.forEach(n);
+  const key=x=>x.win+'/'+x.lose+'/'+x.label,list=new Map(),top=new Set(t);
+  for(const x of G)if(!x.both&&(x.win==t[0]||top.has(x.win)&&top.has(x.lose)))list.set(key(x),x);for(const x of H)list.set(key(x),x);
+  const g=[...list.values()].map(x=>[stageNo(x.label),n(x.win),n(x.lose)]),hard=H.map(x=>[[...list.keys()].indexOf(key(x)),x.t]);
+  const score=t.map(i=>[G.filter(x=>x.win==i).length,G.filter(x=>x.lose==i).length]),how=t.map(i=>{const m=t.how.get(i)?.match(/^\D+(\d+)\D+(\d+)$/);return m?[+m[1],+m[2]]:0});
+  const ref=x=>S.src=='am'&&/^\d+$/.test(x.c||'')?x.c:'';let c='us',cat=new Map();
+  if(S.src=='am'){try{await amWait;c=await land()}catch{c=M?.storefrontId||'us'}cat=await catalog(c,use.map(i=>ref(S.songs[i])).filter(Boolean))}
+  const songs=use.map(i=>{const x=S.songs[i],id=ref(x),y=cat.get(id),o=['t','a','b','g'].map(k=>y&&y[k]==x[k]?0:x[k]||'');if(!y)return[0,...o,x.sp||''];while(o.at(-1)===0)o.pop();return o.length?[+id,...o]:+id});
+  const names=f=>[...new Set(t.map(i=>S.songs[i][f]))],lib=f=>{const m=new Map(count(x=>x[f]));return names(f).map(x=>m.get(x))};
+  const z=await flow(new TextEncoder().encode(JSON.stringify([1,S.src,c,u.mode,played(u),S.songs.length,all.length,t.length,songs,g,hard,score,how.some(Boolean)?how:0,lib('a'),lib('g')])),new CompressionStream('deflate-raw'));
+  return location.href.split(/[?#]/)[0]+'#top='+btoa(String.fromCharCode(...z)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+}
+async function openLink(){
+  const [v,src,c,mode,n,lib,all,T,list,g,hard,score,how,la,lg2]=JSON.parse(new TextDecoder().decode(await flow(Uint8Array.from(atob(LINK.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0)),new DecompressionStream('deflate-raw'))));
+  const int=(x,max)=>{if(!Number.isInteger(x)||x<0||x>max)throw 0;return x},str=x=>String(x??'').slice(0,500);
+  if(v!=1||!/^[a-z]{2}$/.test(c)||!Object.hasOwn(MODE,mode)||!['am','spotify','own'].includes(src)||list.length>1000||int(T,100)<1||T>list.length)throw 0;
+  const cat=await catalog(c,list.map(x=>[x].flat()[0]).filter(Boolean).map(x=>String(int(x,1e15))));
+  const songs=list.map(x=>{const [id,...o]=[x].flat(),y=cat.get(String(id));if(!id||!y)return{d:0,t:str(o[0]||'Песни больше нет в каталоге'),a:str(o[1]||''),b:str(o[2]||''),g:str(o[3]||'Без жанра'),...(!id&&/^\w+$/.test(o[4])?{sp:o[4]}:{})};['t','a','b','g'].forEach((k,j)=>{if(o[j])y[k]=str(o[j])});return{...y}});
+  const G=g.map(([k,w,l])=>({k,label:stageName(Array.isArray(k)?k.map(x=>int(x,99)):int(k,65536)),win:int(w,songs.length-1),lose:int(l,songs.length-1)})),val=[...Array(T).keys()];val.length=int(all,1e5);
+  S={src,songs,view:'run',scope:'all',run:null,lib:'link',hist:[]};
+  val.how=new Map(val.slice(0,T).map(i=>{const x=G.find(x=>x.lose==i&&!Array.isArray(x.k));return[i,x?x.label+', уступила «'+songs[x.win].t+'»':how?.[i]?`Побед до финала: ${int(how[i][0],99)} из ${int(how[i][1],99)}`:'']}));
+  const libs=(f,l)=>new Map([...new Set(songs.slice(0,T).map(x=>x[f]))].map((x,i)=>[x,int(l[i]??1,1e5)]));
+  S.run={v:2,mode,seed:0,phase:'done',ids:[],log:'0'.repeat(int(n,1e5)),games:G,lib:int(lib,1e5),libA:libs('a',la),libG:libs('g',lg2),score:score.map(x=>x.map(y=>int(y,1e5))),hard:hard.map(([i,t])=>[int(i,G.length-1),int(t,1e5)])};
+  live={s:{done:true,value:val}};
+}
+async function viaLink(){
+  const note=(h,p,b)=>app.innerHTML=`<div class="wrap"><h1>${h}</h1>${p?`<p>${p}</p>`:''}${b?`<div class="row"><button class="main" data-act="own">${b}</button></div>`:''}</div>`;
+  note('Открываю топ…');try{await openLink()}catch{return note('Топ не открылся','Проверь интернет и что ссылка скопирована целиком.','На главную')}
+  render();
+}
+addEventListener('hashchange',()=>{if(/^#top=/.test(location.hash)||LINK)location.reload()});
 
 /* ---------- действия ---------- */
 function finishScreen(){
@@ -1161,6 +1209,7 @@ const acts={
     if(m!==S){shelve();S={src:m.src,songs:m.songs,view:'stats',scope:'all',run:null,lib:m.lib,hist:S.hist};live=null;tones.clear();localStorage.removeItem('goat-mine');if(S.src=='am'&&M)refill().then(heal)}
     S.view='stats';render();
   },
+  own(){location.href=location.pathname},
   home(){S.view='home';render()},stats(){S.view='stats';render()},cont(){S.view='run';render()},
   past(v){past=!!v;render(1);$(past?'b-past':'b-new')?.focus({preventScroll:true})},
   begin,
@@ -1198,7 +1247,10 @@ app.addEventListener('change',async e=>{
 app.addEventListener('input',e=>{if(e.target.id=='txt')try{sessionStorage.setItem('goat-draft',e.target.value)}catch{}});
 app.addEventListener('paste',e=>{const x=e.clipboardData?.getData('text/plain')||'';if(e.target.id=='txt'&&x.length>8000){e.preventDefault();load(x)}}); // длинный список textarea вставляет слишком медленно
 document.addEventListener('keydown',e=>{if(S.view!='run'||S.run.phase!='duel'||e.repeat||e.target.matches?.('.tl input'))return;if(gate()){if(e.key=='Backspace')acts.undo();else if(e.key.startsWith('Arrow')){if(performance.now()-gateAt>900)acts.stagego()}else return;return e.preventDefault()}if(e.key=='ArrowLeft')choose(0);else if(e.key=='ArrowRight')choose(1);else if(e.key=='ArrowDown'&&live.s.value.both)choose(2);else if(e.key=='Backspace'&&S.run.log)acts.undo();else return;e.preventDefault()});
+if(LINK)viaLink();else{
 if(S.run&&S.run.phase!='screen')replay();if(S.view=='mac'&&!LOCAL)S.view='home';render();if(S.view=='mac')readMac();
+if(/[?&]link\b/.test(location.search)&&S.run?.phase=='done'&&S.src!='demo')makeLink().then(x=>location.replace(x),()=>say('Ссылка не получилась. Проверь интернет и обнови страницу.'));
+}
 }
 </script>
 </body>

@@ -175,6 +175,11 @@ const T = [
   ['Не получилось нарисовать картинку. Закрой окно и попробуй ещё раз.', 'Couldn’t draw the image. Close the window and try again.'], ['Не получилось отправить. Скачай картинку и отправь сам.', 'Couldn’t send it. Download the image and send it yourself.'],
   ['Картинка сохранена в загрузки.', 'Image saved to Downloads.'], ['Скопировано. Вставь в чат: Cmd+V или Ctrl+V.', 'Copied. Paste it into a chat with Cmd+V or Ctrl+V.'], ['Браузер не дал скопировать. Скачай картинку.', 'The browser blocked copying. Download the image.'],
   ['Топ скопирован.', 'Top copied.'], ['Браузер не дал скопировать. Выдели список вручную.', 'The browser blocked copying. Select the list by hand.'],
+  // --- ссылка на топ ---
+  ["'Раунд '+k[0]+' из '+k[1]", "'Round '+k[0]+' of '+k[1]"], ["x.label+', уступила «'+songs[x.win].t+'»'", "x.label+', lost to “'+songs[x.win].t+'”'"], ['`Побед до финала: ${int(how[i][0],99)} из ${int(how[i][1],99)}`', '`Wins before the finals: ${int(how[i][0],99)} of ${int(how[i][1],99)}`'],
+  ['Сыграть со своей музыкой', 'Play with your own music'], ['По ссылке видны не все матчи этой песни.', 'The link doesn’t include all of this song’s matches.'], ['Песни больше нет в каталоге', 'No longer in the catalogue'],
+  ['Открываю топ…', 'Opening the top…'], ['Топ не открылся', 'Couldn’t open this top'], ['Проверь интернет и что ссылка скопирована целиком.', 'Check your connection and that the whole link was copied.'], ["'На главную')}", "'Home')}"],
+  ['Ссылка не получилась. Проверь интернет и обнови страницу.', 'Couldn’t make the link. Check your connection and reload the page.'],
   // --- главная ---
   ["['Группа крови','Кино']", "['Hurt','Johnny Cash']"], ["['Кукушка','Кино']", "['Dancing Queen','ABBA']"],
 ];
