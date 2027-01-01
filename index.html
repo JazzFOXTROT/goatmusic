@@ -68,7 +68,7 @@ button:disabled{opacity:.35;cursor:default}
 <li>Открой <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">страницу конфиденциальности Spotify</a> и войди.</li>
 <li>В разделе загрузки данных отметь только Account data (данные аккаунта) и отправь запрос. Подтверди его в письме.</li>
 <li>Через несколько дней придёт письмо со ссылкой на архив. Скачай его.</li>
-<li>Выбери архив здесь, кнопкой «файлы» ниже. Распаковывать не нужно.</li>
+<li>Выбери архив здесь, кнопкой «файлы» ниже. Распаковывать не нужно. Подойдёт и история прослушиваний в JSON: каждая песня попадёт в список один раз.</li>
 <li>На Windows установи программу Spotify: песни из турнира будут открываться в ней. Удобно поставить окна рядом.</li></ol>
 <p>Подходит для iPhone, Android, Windows и Mac.</p></details>
 <details><summary>Apple Music без подписки</summary><ol>
@@ -297,15 +297,24 @@ const preload=(ids,z=250)=>{if(S.src=='am')ids.forEach(i=>{const u=S.songs[i].u&
 async function api(u,post){const x=await fetch(u,post?{method:'POST'}:{}),o=await x.json();if(!x.ok)throw Error(o.error);return o}
 async function readMac(){LIB=null;libErr='';try{LIB=await(LOCAL?api('/library'):readAM())}catch(e){libErr=WEB?/40[13]|ACCESS_DENIED|UNAUTHORIZED|TOKEN/i.test([e?.errorCode,e?.message,e?.status].join())?'Вход в Apple Music устарел. Выйди и войди ещё раз.':e?.message||'Apple Music не ответила. Попробуй ещё раз.':e.message}if(S.view=='mac')render()}
 const collect=on=>{const m=new Map(),ids=new Set();for(const p of LIB.lists)if(on.has(p.id))for(const [id,t,a,b,g,d,x] of p.songs){const s={d,t,a:a||'Неизвестный артист',b:b?a+b:'',g:g||'Без жанра',...(LIB.am?x:LIB.sp?{sp:id}:{id:p.id+'/'+id})},k=keyOf(s);if(id&&ids.has(id)||s.am&&s.c&&ids.has(s.c)||m.has(k))continue;ids.add(id);if(s.am&&s.c)ids.add(s.c);m.set(k,s)}return[...m.values()]};
-// Архив данных Spotify: YourLibrary.json и Playlist1.json превращаются в список плейлистов
+// Архив данных Spotify: YourLibrary.json, Playlist1.json и история прослушиваний превращаются в список плейлистов
+// В истории песня записана столько раз, сколько её слушали: берём каждую один раз и раскладываем по числу прослушиваний
+const HIST=[['История: 20 прослушиваний и больше',20],['История: от 5 до 19 прослушиваний',5],['История: от 2 до 4 прослушиваний',2],['История: одно прослушивание',1]];
 function spotLib(texts){
-  const lists=[],id=u=>(String(u||'').match(/^spotify:track:(\w+)$/)||[])[1]||'';
+  const lists=[],plays=new Map(),id=u=>(String(u||'').match(/^spotify:track:(\w+)$/)||[])[1]||'';
   for(const x of texts){
     let o;try{o=JSON.parse(x.replace(/^\uFEFF/,''))}catch{continue}
     if(Array.isArray(o?.tracks)&&o.tracks.some(t=>t.track&&t.artist))lists.unshift({name:'Любимые песни',songs:o.tracks.map(t=>[id(t.uri),t.track,t.artist,t.album||'',''])});
+    if(Array.isArray(o))for(const e of o){
+      const t=e?.master_metadata_track_name||e?.trackName,a=e?.master_metadata_album_artist_name||e?.artistName;if(!t||!a||!('ms_played'in e||'msPlayed'in e))continue;
+      const k=keyOf({t,a}),h=plays.get(k);if(h){h.n++;h.s[0]||=id(e.spotify_track_uri);h.s[3]||=e.master_metadata_album_album_name||''}else plays.set(k,{n:1,s:[id(e.spotify_track_uri),t,a,e.master_metadata_album_album_name||'','']});
+    }
     if(Array.isArray(o?.playlists))for(const p of o.playlists)lists.push({name:p.name||'Без названия',songs:(p.items||[]).map(i=>i.track).filter(t=>t?.trackName).map(t=>[id(t.trackUri),t.trackName,t.artistName,t.albumName||'',''])});
   }
-  const ok=lists.filter(p=>p.songs.length).map((p,i)=>({...p,id:'s'+i,on:true}));
+  // рядом с любимыми песнями и плейлистами история не отмечена, сама по себе – отмечена вся
+  const on=!lists.some(p=>p.songs.length),all=[...plays.values()].sort((x,y)=>y.n-x.n);
+  HIST.forEach(([name,min],i)=>lists.push({name,on,songs:all.filter(h=>h.n>=min&&(!i||h.n<HIST[i-1][1])).map(h=>h.s)}));
+  const ok=lists.filter(p=>p.songs.length).map((p,i)=>({on:true,...p,id:'s'+i}));
   return ok.length?{lists:ok,bad:[],sp:true}:null;
 }
 // Достаём нужные файлы прямо из ZIP, чтобы на телефоне не распаковывать
@@ -314,7 +323,7 @@ async function unzip(buf){
   for(let k=v.getUint16(e+10,true),p=v.getUint32(e+16,true);k--;){
     const m=v.getUint16(p+10,true),z=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),o=v.getUint32(p+42,true),name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));
     p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
-    if(!/(^|\/)(YourLibrary|Playlist\d*)\.json$/i.test(name))continue;
+    if(!/(^|\/)(YourLibrary|Playlist\d*|StreamingHistory(_music)?_?\d*|Streaming_History_Audio[^\/]*|endsong_\d+)\.json$/i.test(name))continue;
     const d=new Uint8Array(buf,o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true),z);
     out.push(await(m?new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))):new Response(d)).text());
   }
@@ -920,7 +929,7 @@ const say=t=>{const m=$('dlg').open&&$('dmsg')||$('msg');if(m)m.textContent=t};
 function table(x,d){const rows=[];let row=[],c='',q=false;for(let i=0;i<x.length;i++){const h=x[i];if(q){if(h=='"')x[i+1]=='"'?(c+='"',i++):q=false;else c+=h}else if(h=='"'&&!c&&d==',')q=true;else if(h==d){row.push(c);c=''}else if(h=='\n'||h=='\r'){row.push(c);if(row.some(v=>v.trim()))rows.push(row);row=[];c=''}else c+=h}row.push(c);if(row.some(v=>v.trim()))rows.push(row);return rows.map(r=>r.map(v=>v.trim()))}
 function parse(x){
   x=x.replace(/^\uFEFF/,'').trim();let out=[];
-  if(x[0]=='{'||x[0]=='['){try{const o=JSON.parse(x);out=(o.playlists?o.playlists.flatMap(p=>(p.items||[]).map(i=>i.track).filter(Boolean).map(t=>({track:t.trackName,artist:t.artistName,album:t.albumName}))):o.tracks||o).map(s=>({t:s.track||s.name||s.title,a:s.artist,b:s.album,g:s.genre}))}catch{return[]}}
+  if(x[0]=='{'||x[0]=='['){try{const o=JSON.parse(x);out=found(o);if(!out.length)out=(o.playlists?o.playlists.flatMap(p=>(p.items||[]).map(i=>i.track).filter(Boolean).map(t=>({track:t.trackName,artist:t.artistName,album:t.albumName}))):o.tracks||o).map(s=>({t:s.track||s.name||s.title,a:s.artist,b:s.album,g:s.genre}))}catch{return[]}}
   else if(x.startsWith('<?xml')||x.startsWith('<plist')){
     const kv=d=>{const o={};for(const k of d?.children||[])if(k.tagName=='key')o[k.textContent]=k.nextElementSibling;return o};
     const root=kv(new DOMParser().parseFromString(x,'text/xml').querySelector('plist > dict'));
@@ -936,11 +945,24 @@ function parse(x){
   const seen=new Set(),str=v=>v==null?'':String(v).trim();
   return out.map(s=>{const a=str(s.a).split(';')[0]||'Неизвестный артист',b=str(s.b);return{t:str(s.t),a,b:b?a+b:'',g:str(s.g).split(/[;,]/)[0].trim()||'Без жанра'}}).filter(s=>{const k=(s.t+'|'+s.a).toLowerCase();return s.t&&!seen.has(k)&&seen.add(k)});
 }
+// Песни из любого JSON: ищем на любой глубине записи, где есть и название, и исполнитель
+function found(o){
+  const out=[],one=v=>Array.isArray(v)?one(v[0]):typeof v=='object'?v?.name||v?.['#text']:v,q=[o];
+  while(q.length){
+    const e=q.pop();if(!e||typeof e!='object')continue;
+    if(!Array.isArray(e)){
+      const t=[e.master_metadata_track_name,e.trackName,e.track_name,e.track,e.name,e.title,e.song].find(v=>v&&typeof v=='string'),a=one(e.master_metadata_album_artist_name||e.artistName||e.artist_name||e.artist||e.artists);
+      if(t&&a&&typeof a=='string'){out.push({t,a,b:one(e.master_metadata_album_album_name||e.albumName||e.album_name||e.album),g:one(e.genre)});continue}
+    }
+    const v=Object.values(e);for(let i=v.length;i--;)q.push(v[i]);
+  }
+  return out;
+}
 const keyOf=s=>(s.t+'|'+s.a).toLowerCase();
 function load(...texts){
   const sp=S.view=='home'&&spotLib(texts);if(sp){LIB=sp;libErr='';S.view='mac';return render()}
   const l=texts.flatMap(parse),bad='Не получилось найти песни. Проверь, что в каждой строке есть исполнитель и название через тире.';
-  if(!l.length)return say(bad);
+  if(!l.length)return say(texts.some(x=>/^\uFEFF?\s*[[{]/.test(x))?'В этом файле JSON не нашлось песен с названием и исполнителем.':bad);
   const add=S.view=='stats',old=new Map((add?S.songs:[]).map(s=>[keyOf(s),s])),fresh=[];
   for(const s of l){const o=old.get(keyOf(s));if(!o){old.set(keyOf(s),s);fresh.push(s)}else if(o.g=='Без жанра')o.g=s.g}
   if(add){ // новые песни идут в конец, поэтому начатый турнир не ломается

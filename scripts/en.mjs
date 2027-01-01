@@ -21,7 +21,7 @@ const T = [
   ['Открой <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">страницу конфиденциальности Spotify</a> и войди.', 'Open the <a href="https://www.spotify.com/account/privacy/" target="_blank" rel="noopener">Spotify privacy page</a> and log in.'],
   ['В разделе загрузки данных отметь только Account data (данные аккаунта) и отправь запрос. Подтверди его в письме.', 'In the download section, tick only Account data and send the request. Confirm it from the email.'],
   ['Через несколько дней придёт письмо со ссылкой на архив. Скачай его.', 'In a few days you’ll get an email with a link to the archive. Download it.'],
-  ['Выбери архив здесь, кнопкой «файлы» ниже. Распаковывать не нужно.', 'Choose the archive below. No need to unzip it.'],
+  ['Выбери архив здесь, кнопкой «файлы» ниже. Распаковывать не нужно. Подойдёт и история прослушиваний в JSON: каждая песня попадёт в список один раз.', 'Choose the archive below. No need to unzip it. JSON listening history works too: each song is added once.'],
   ['На Windows установи программу Spotify: песни из турнира будут открываться в ней. Удобно поставить окна рядом.', 'On Windows, install the Spotify app: songs from the tournament will open in it. Put the two windows side by side.'],
   ['Подходит для iPhone, Android, Windows и Mac.', 'Works on iPhone, Android, Windows and Mac.'],
   ['Apple Music без подписки', 'Apple Music without a subscription'],
@@ -162,6 +162,8 @@ const T = [
   ["`Добавлено: ${songsN(fresh.length)}.${l.length>fresh.length?` Уже были: ${l.length-fresh.length}.`:''}${S.run&&S.run.phase!='done'?' Они войдут в следующий турнир, не в текущий.':''}`:'Все эти песни уже есть в медиатеке.'", "`Added: ${songsN(fresh.length)}.${l.length>fresh.length?` Already there: ${l.length-fresh.length}.`:''}${S.run&&S.run.phase!='done'?' They will join the next tournament, not this one.':''}`:'All these songs are already in your library.'"],
   ['Нашлось слишком мало песен: нужно хотя бы четыре.', 'Too few songs found: you need at least four.'], ['Читаю файл…', 'Reading the file…'],
   ['В этом архиве нет списка песен. Нужен архив Spotify «Account data» («Данные аккаунта»).', 'There’s no song list in this archive. You need the Spotify “Account data” archive.'],
+  ['В этом файле JSON не нашлось песен с названием и исполнителем.', 'No songs with a title and an artist were found in this JSON file.'],
+  ['История: 20 прослушиваний и больше', 'History: 20 plays or more'], ['История: от 5 до 19 прослушиваний', 'History: 5 to 19 plays'], ['История: от 2 до 4 прослушиваний', 'History: 2 to 4 plays'], ['История: одно прослушивание', 'History: one play'],
   ['Не получилось прочитать файл. Распакуй архив и выбери YourLibrary.json и файлы Playlist.', 'Couldn’t read the file. Unzip the archive and choose YourLibrary.json and the Playlist files.'],
   // --- поделиться ---
   ['Моя песня № 1 за всё время', 'My No. 1 song of all time'], ['`В топ-${t.length} больше всего песен у ${A[0].name}: ${A[0].n}`', '`Most songs in the top ${t.length}: ${A[0].name}, ${A[0].n}`'],
